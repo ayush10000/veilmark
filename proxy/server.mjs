@@ -1,0 +1,144 @@
+// SPDX-License-Identifier: Apache-2.0
+import {createServer} from 'node:http'
+import {randomUUID} from 'node:crypto'
+import {configure,only,bounded} from './config.mjs'
+import {createPool,Failure} from './pool.mjs'
+
+const requireOr=(ok,status,code)=>{if(!ok)throw new Failure(status,code)}
+const validText=s=>typeof s==='string'&&s.length<=50000&&s.trim().length>0&&
+ !/[\x00-\x08\x0b\x0c\x0e-\x1f\p{Cs}]/u.test(s)
+const jsonMime=s=>/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(s||'')
+const decode=b=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b))
+async function incoming(req){
+ requireOr(jsonMime(req.headers['content-type'])&&!req.headers['content-encoding'],415,'expected_json')
+ const len=Number(req.headers['content-length'])
+ requireOr(!Number.isFinite(len)||len<=131072,413,'request_too_large')
+ const chunks=[]
+ let size=0
+ try{
+  for await(const b of req.iterator({destroyOnReturn:false})){
+   size+=b.length
+   requireOr(size<=131072,413,'request_too_large')
+   chunks.push(b)
+  }
+  return decode(Buffer.concat(chunks))
+ }catch(e){if(e instanceof Failure)throw e;throw new Failure(400,'invalid_json')}
+}
+
+function validate(body,cfg,client){
+ const valid=ok=>requireOr(ok,400,'unsupported_request')
+ valid(only(body,['model','messages','stream','temperature','max_completion_tokens']))
+ valid(body.model===cfg.model&&(!Object.hasOwn(body,'stream')||body.stream===false))
+ valid(Array.isArray(body.messages)&&bounded(body.messages.length,1,32))
+ let units=0
+ for(const m of body.messages){
+  requireOr(typeof m?.content!=='string'||m.content.length<=50000,413,'request_too_large')
+  valid(only(m,['role','content'])&&['system','developer','user','assistant'].includes(m.role)&&validText(m.content))
+  units+=m.content.length+1
+ }
+ requireOr(units<=50000,413,'request_too_large')
+ const max=Object.hasOwn(body,'max_completion_tokens')?body.max_completion_tokens:client.maxTokens
+ valid(bounded(max,1,client.maxTokens))
+ const params={model:cfg.model,stream:false,max_completion_tokens:max}
+ if(Object.hasOwn(body,'temperature')){
+  valid(Number.isFinite(body.temperature)&&body.temperature>=0&&body.temperature<=2)
+  params.temperature=body.temperature
+ }
+ return params
+}
+
+async function complete(send,cfg,body,signal){
+ let reply
+ try{
+  // Only the operator's HTTPS URL and provider key can be used.
+  reply=await send(cfg.url,{method:'POST',redirect:'error',signal,
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.providerKey},
+   body:JSON.stringify(body)})
+  if(!reply.ok||!jsonMime(reply.headers.get('content-type'))||!reply.body)throw Error()
+  let bytes=0
+  const chunks=[]
+  for await(const part of reply.body){
+   bytes+=part.length
+   if(bytes>262144)throw Error()
+   chunks.push(part)
+  }
+  const data=decode(Buffer.concat(chunks))
+  if(!Array.isArray(data.choices)||data.choices.length!==1)throw Error()
+  const {message,finish_reason}=data.choices[0]
+  if(!['stop','length'].includes(finish_reason)||message?.role!=='assistant'||!validText(message.content)||
+     message.tool_calls||message.function_call||message.audio||message.refusal)throw Error()
+  return {content:message.content,finish_reason}
+ }catch{
+  if(reply?.body&&!reply.body.locked)reply.body.cancel().catch(()=>{})
+  throw new Failure(signal.aborted?504:502,signal.aborted?'provider_timeout':'provider_failed')
+ }
+}
+
+export function createGateway(raw,{env=process.env,send=fetch,audit=e=>console.log(JSON.stringify(e))}={}){
+ const cfg=configure(raw,env)
+ const pool=createPool(cfg.workers,2500)
+ let active=0,closing=false
+ const server=createServer({requestTimeout:15000,headersTimeout:10000,connectionsCheckingInterval:1000,
+  maxHeaderSize:8192,keepAliveTimeout:5000},async(req,res)=>{
+  const id=randomUUID(),started=performance.now(),event={id,at:new Date().toISOString()}
+  const controller=new AbortController()
+  let client,admitted=false,timer
+  res.on('close',()=>{if(!res.writableFinished)controller.abort()})
+  const respond=(status,payload)=>{
+   event.status=status
+   if(!res.destroyed&&!res.headersSent){
+    res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-request-id':id,
+      'x-content-type-options':'nosniff',...(!req.complete?{connection:'close'}:{})})
+    res.end(JSON.stringify(payload))
+   }
+  }
+  try{
+   requireOr(!closing,503,'closing')
+   if(req.method==='GET'&&req.url==='/healthz')return respond(200,{status:'up'})
+   requireOr(req.method==='POST'&&req.url==='/v1/chat/completions',404,'unknown_route')
+   requireOr(req.headersDistinct.authorization?.length===1&&!req.headers.origin,401,'unauthorized')
+   client=cfg.authenticate(req.headers.authorization)
+   requireOr(client,401,'unauthorized')
+   event.client=client.id
+   const now=performance.now()
+   if(!client.start||now-client.start>=60000){client.start=now;client.used=0}
+   if(client.used>=client.rpm||client.active>=client.concurrency){
+    res.setHeader('retry-after',client.used>=client.rpm?Math.max(1,Math.ceil((60000-now+client.start)/1000)):1)
+    throw new Failure(429,'client_limit')
+   }
+   requireOr(active<cfg.maxConcurrent,503,'gateway_busy')
+   active++;client.active++;client.used++;admitted=true
+   const body=await incoming(req)
+   const params=validate(body,cfg,client)
+   const scan=async(messages,stage)=>{
+    const result=await pool.inspect({messages,policy:client.policy})
+    requireOr(!result.failed,503,'inspection_failed')
+    requireOr(!result.denied,403,stage+'_blocked')
+    event[stage]=result.counts
+    return result.safe
+   }
+   const messages=await scan(body.messages,'input')
+   requireOr(!controller.signal.aborted&&!res.destroyed,499,'disconnected')
+   timer=setTimeout(()=>controller.abort(),cfg.timeoutMs)
+   const answer=await complete(send,cfg,{...params,messages},controller.signal)
+   clearTimeout(timer)
+   const [message]=await scan([{role:'assistant',content:answer.content}],'output')
+   respond(200,{id:'chatcmpl-'+id,object:'chat.completion',created:Math.floor(Date.now()/1000),
+    model:cfg.model,choices:[{index:0,message,finish_reason:answer.finish_reason}]})
+  }catch(err){
+   const known=err instanceof Failure
+   event.code=known?err.message:'internal_error'
+   respond(known?err.status:503,{error:{message:event.code,type:'gateway_error',code:event.code}})
+  }finally{
+   clearTimeout(timer)
+   if(admitted){client.active--;active--}
+   event.durationMs=Math.round(performance.now()-started)
+   try{audit(event)}catch{/* Never include payloads in diagnostic errors. */}
+  }
+ })
+ server.maxConnections=256
+ server.setTimeout(15000+cfg.timeoutMs,s=>s.destroy())
+ server.on('close',()=>pool.close())
+ server.shutdown=()=>{closing=true;server.close()}
+ return server
+}

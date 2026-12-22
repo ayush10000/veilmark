@@ -14,6 +14,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
+      - name: Exercise HTTP and TLS with an ephemeral mock
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/mock.key" -out "$RUNNER_TEMP/mock.pem"
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/mock.pem" TEST_TLS_KEY="$RUNNER_TEMP/mock.key" node tests/network.mjs
+      - run: npm run load:gateway
       - run: |
           npm pack
           mkdir "$RUNNER_TEMP/consumer"

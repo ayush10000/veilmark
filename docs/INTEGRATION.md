@@ -63,6 +63,6 @@ Test the deployed preview with synthetic examples. Check both the redacted and b
 
 ## Operations
 
-This is synchronous CPU work. Benchmark on target hardware, set limits before parsing, and use a bounded worker pool if the main event loop must stay responsive. On overload, reject or defer work. The pool in load.mjs is only a benchmark. The SDK does not provide a queue, automatic retries, durable storage, auth, consent management or an AI gateway.
+This is synchronous CPU work. Benchmark on target hardware, set limits before parsing, and use a bounded worker pool if the main event loop must stay responsive. On overload, reject or defer work. The pool in load.mjs is only a benchmark. The standalone SDK does not enforce access or processing rights. The [Node gateway](PROXY.md) adds client authentication and bounded workers. Neither component implements consent management or durable storage.
 
 Test against representative labelled examples. Measure false negatives and false positives separately for each language and category. Include edge cases around Unicode, copied formatting, overlapping terms and legitimate order numbers. Monitor errors and queue delay without recording raw text or original spans. If a new release regresses, revert to the previously reviewed package or pause outbound processing.

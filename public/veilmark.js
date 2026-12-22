@@ -4,9 +4,10 @@
 'use strict'
 const patterns={
  Secret:/\b(?:otp|pin|password|passcode|cvv)\b\s{0,12}(?:(?:is|hai)\b\s{0,12})?[:=-]?\s{0,12}([^\s,;]+)/gi,
- Email:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}@[\w-]{1,64}(?:\.[\w-]{1,63})+/gi,
- UPI:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}@[a-z][\w-]{1,50}/gi,
- PAN:/\b[a-z](?:[ .-]?[a-z]){4}(?:[ .-]?\d){4}[ .-]?[a-z]\b/gi,
+ Card:/(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/g,
+ Email:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[\w-]{1,64}(?:\.[\w-]{1,63})+/gi,
+ UPI:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[a-z][\w-]{1,50}/gi,
+ PAN:/\b[a-z](?:[ ./-]?[a-z]){4}(?:[ ./-]?\d){4}[ ./-]?[a-z]\b/gi,
  Account:/(?:account|a\/c|khata|खाता|acct)(?:\s{0,12}(?:number|no\.?|नंबर|is|hai|[:=#-])){0,4}\s{0,12}(\d(?:[ .-]?\d){7,17})(?!\d)/gi,
  Aadhaar:/(?<![+\d])\d(?:[ .-]{0,3}\d){11}(?!\d)/g,
  Phone:/(?<!\d)(?:(?:\+?91|0)[ \t().-]{0,5})?\(?[6-9](?:[ \t().-]{0,4}\d){9}(?!\d)/g,
@@ -14,6 +15,16 @@ const patterns={
  Name:/(?:\b[Mm]y name is|\b[Mm]era naam|\bI am|नाम है|\b[Nn]ame:)[ \t]+([A-Z][a-z]{1,32}(?:[ \t]+[A-Z][a-z]{1,32}){0,2})\b/g
 }
 const extra = [
+ ['Secret', /\b(?:(?:login|verification|security|sign[ -]?in|authentication|one[ -]?time|2fa|mfa)\s+code|code\s+for\s+(?:login|verification|authentication|sign[ -]?in))\s{0,6}(?:is\s{0,6})?[:=-]?\s{0,6}\d(?:[ -]?\d){3,9}\b/gi],
+ ['Email', /[\w.+-]{1,128}\s{0,6}(?:\[at\]|\(at\))\s{0,6}[\w-]{1,63}(?:\s{0,6}(?:\[dot\]|\(dot\)|\.)\s{0,6}[\w-]{1,63})+/gi],
+ ['Phone', /\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)[ ,.-]{1,3}){9,11}(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/gi],
+ ['Name', /(?:\b[Tt]his is|\b[Mm]y name is|\b[Ii] am|\b[Nn]ame:|\b[Cc]ontact)[ \t]+(\p{Lu}[\p{L}\p{M}'’-]{1,40}(?:[ \t]+\p{Lu}[\p{L}\p{M}'’-]{1,40}){1,3})/gu],
+ ['Secret', /(?:ओटीपी|पासवर्ड|पिन)(?:[ \t:=.-]{0,6})(?:है[ \t]*)?[^\s,;।]+/gu],
+ ['Secret', /\b(?:sk-(?:proj-)?[A-Za-z0-9_-]{20,}|gh[pousr]_[a-zA-Z0-9]{20,}|github_pat_[a-zA-Z0-9_]{20,})\b/g],
+ ['Secret', /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----/g],
+ ['Name', /(?:मेरा नाम|नाम है|नाम:)[ \t]+((?!है)[\p{Script=Devanagari}\p{M}]+(?:[ \t]+(?!है)[\p{Script=Devanagari}\p{M}]+){0,2})/gu],
+ ['Name', /(?:\bmera naam|\bmy name is|\bname:)[ \t]+([a-z]{2,32}(?:[ \t]+(?!(?:hai|is|and|here|with|from)\b)[a-z]{2,32}){0,2})/gi],
+ ['Name', /\b[Cc]ontact[ \t]+([A-Z][a-z]{1,32}[ \t]+[A-Z][a-z]{1,32})\b/g],
  ['Secret', /\b\d(?:[ -]?\d){2,9}(?=\s+(?:is\s+)?(?:your\s+|my\s+)?(?:otp|pin|passcode|cvv)\b)/gi],
  ['Secret', /\b(?:bearer|api[_ -]?key|access[_ -]?token)\b[ \t]{0,12}[:=]?[ \t]+[^\s,;]+|\b(?:api[_ -]?key|access[_ -]?token)[:=][^\s,;]+/gi],
  ['Secret', /["'](?:otp|password|pin|passcode|cvv|api_key|access_token)["']\s{0,12}:\s{0,12}["']?[^"'\s,}]+/gi],
@@ -21,10 +32,29 @@ const extra = [
  ['Phone', /(?<!\d)91[ .-]{1,3}[6-9](?:[ .-]?\d){9}(?!\d)/g]
 ]
 const types=Object.freeze([...Object.keys(patterns),'Custom'])
+function decimal(c){
+ let cp=c.codePointAt(0)
+ if(cp<=57)return c
+ // Unicode decimal digits form contiguous runs of ten or multiples of ten.
+ const n=cp
+ while(/\p{Nd}/u.test(String.fromCodePoint(cp-1)))cp--
+ return String((n-cp)%10)
+}
+function checkCard(raw){
+ const digits=raw.replace(/\D/g,'')
+ if(/^(\d)\1+$/.test(digits))return false
+ let sum=0
+ for(let i=0;i<digits.length;i++){
+  let n=Number(digits[digits.length-1-i])
+  if(i%2)n=n*2>9?n*2-9:n*2
+  sum+=n
+ }
+ return sum%10===0
+}
 function normalize(s){
  let text='',offset=0,starts=[],ends=[]
  for(const c of s){
-  const replacement=c.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/\p{Pd}/gu,'-').replace(/[०-९]/g,n=>String(n.charCodeAt(0)-2406))
+  const replacement=c.codePointAt(0)<128?(c==='\r'||c==='\n'||c==='\t'?' ':c):c.normalize('NFKC').replace(/\p{Cf}/gu,'').replace(/\p{Pd}/gu,'-').replace(/\p{Nd}/gu,decimal).replace(/[\r\n\t]/g,' ')
   for(let i=0;i<replacement.length;i++){starts.push(offset);ends.push(offset+c.length)}
   offset+=c.length;text+=replacement
  }
@@ -47,6 +77,14 @@ function redact(input,options={}){
  }
  for(const [k,r] of [...Object.entries(patterns),...extra]){
   for(const m of text.matchAll(r)){
+   if(k==='Card'&&!checkCard(m[0]))continue
+   if(r===patterns.Secret && /^[.?!:]+$/.test(m[1]) && !text.slice(m.index+m[0].length).trim())continue
+   if(k==='Name'&&/\b(?:branch|company|product|file|domain|project|team)\s+$/i.test(text.slice(Math.max(0,m.index-24),m.index)))continue
+   if(k==='Name'&&/^I am /i.test(m[0])&&/^(?:ready|available|offline|online|waiting|interested|unable)$/i.test(m[1]))continue
+   if(r===patterns.Secret && /^otp\s+(?:expired|failed|missing|delayed|invalid|pending)$/i.test(m[0])&&!/\d/.test(text))continue
+   // Ignore prose about delivery and resets only without a value separator or digits.
+   if(r===patterns.Secret && !/[:=\d]/.test(text) &&
+      /^(?:password\s+reset\b|otp\s+(?:delivery|request)\b|pin\s+(?:this|that)\b)/i.test(m[0]))continue
    const b=m.index+m[0].length
    if(k==='Aadhaar' && !deny.has(k) && /^91[ .-]{1,3}[6-9]/.test(m[0]))continue
    add(k,b-(m[1]||m[0]).length,b)

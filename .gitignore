@@ -7,3 +7,7 @@ node_modules/
 Open-Veilmark.html
 
 /load-*.json
+
+proxy/local*.json
+*.pem
+*.key

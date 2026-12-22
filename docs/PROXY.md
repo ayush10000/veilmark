@@ -1,0 +1,76 @@
+# Veilmark gateway · pilot guide
+
+A Node 20+ service for a trusted application backend. A user types a message in your app. Your backend checks the user's identity and processing permissions, then calls Veilmark with a **server-side** client key. The proxy enforces local policy before and after a model call. It never restores masked values.
+
+```mermaid
+flowchart TD
+    A[Application backend] --> B[Authenticate and enforce quotas]
+    B --> C[Inspect all messages]
+    C -->|Approved| D[Fixed HTTPS model endpoint]
+    D --> E[Inspect text reply]
+    E -->|Approved| A
+    C -->|Blocked| F[Withhold content]
+    E -->|Blocked| F
+```
+
+## Offline trial
+
+From the repository root, on PowerShell 7, generate a temporary key and run the mock. Keep this terminal open.
+
+```powershell
+$env:VEILMARK_DEMO_KEY = node -p "require('node:crypto').randomBytes(32).toString('hex')"
+$env:VEILMARK_DEMO_KEY
+npm run proxy:demo
+```
+
+The displayed value is a temporary local credential. In a second terminal in the same directory set the same value privately, then run the synthetic client. Do not paste the key into chat, screenshots or source control.
+
+```powershell
+$env:VEILMARK_DEMO_KEY = Read-Host "Temporary demo key" -MaskInput
+node examples/proxy-client.mjs
+```
+
+Use PowerShell 7 for -MaskInput. In Bash set the same variable with `export VEILMARK_DEMO_KEY` and `read -rs VEILMARK_DEMO_KEY` in both terminals, using a unique random value of at least 32 printable ASCII characters. Expected output is `Local mock received: Email [EMAIL_1] about my refund.` No network call leaves the process for the mock provider. Stop with Ctrl+C.
+
+## Connect an approved provider
+
+1. Copy [the template](../proxy/example.json) outside the public directory to a protected configuration path. Set VEILMARK_CONFIG to the path. JSON fields are case sensitive.
+2. Set the exact HTTPS URL ending in /chat/completions and one supported model. The template is illustrative. Confirm model access, cost, data use and retention before enabling it. The provider must accept max_completion_tokens and non-streaming text. Redirects are rejected. Protect configuration writes and restrict outbound destinations at the network layer.
+3. Inject VEILMARK_PROVIDER_KEY and VEILMARK_SUPPORT_KEY through your deployment secret manager. Use distinct high-entropy values, 32–512 printable non-space ASCII characters. Configuration contains variable names, not their values. Custom terms can themselves be sensitive.
+4. Run `npm run proxy`. The service listens only on 127.0.0.1, port 8787 unless PORT is set. Place the caller or a TLS reverse proxy in the same network namespace. Keep this service private. The Vercel playground is a separate static website. It does not run the server.
+5. Send synthetic traffic first. GET /healthz indicates process liveness only. Rotate keys by updating the environment and restarting the service.
+
+### Server-side request
+
+```js
+const key = process.env.VEILMARK_SUPPORT_KEY
+if (!key) throw Error('Missing gateway key')
+const reply = await fetch('http://127.0.0.1:8787/v1/chat/completions', {
+  method: 'POST',
+  headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+  signal: AbortSignal.timeout(40000),
+  body: JSON.stringify({
+    model: 'gpt-4o-mini', // must match your configuration
+    messages: [{ role: 'user', content: 'My UPI is demo@bank. Where is my refund?' }],
+    max_completion_tokens: 128
+  })
+})
+if (!reply.ok) throw Error('Withheld by gateway or provider')
+const answer = (await reply.json()).choices[0].message.content
+```
+
+An existing client can point its base URL at http://127.0.0.1:8787/v1 if it sends only supported fields. Do not expose the gateway key in a browser. Requests carrying Origin are rejected. The backend must construct privileged roles itself. Never accept system or developer instructions directly from users.
+
+## Contract and failure behaviour
+
+- Only POST /v1/chat/completions. UTF-8 JSON up to 128 KiB, no compression. One to 32 plain string messages with role system, developer, assistant or user. Combined length including one unit per message is capped at 50,000 UTF-16 units.
+- Allowed optional fields are stream=false, temperature from 0 to 2, and positive integer max_completion_tokens up to the client cap. Tools, attachments, metadata, custom provider options, alternate routes and streaming are rejected. An unsupported upstream response, more than one choice, unsupported finish reason, non-text content or a response over 256 KiB is withheld.
+- Worker threads inspect complete messages. Identical matches within the request share labels. The reply has a separate label map. Additional checks test adjacent masked message boundaries joined directly or with a space. Encoded, paraphrased or arbitrarily fragmented data may still pass. Labels can occur naturally in untrusted input. Do not use them for authorisation or re-identification.
+- 400/413/415 indicate invalid or unsupported input. 401 indicates failed authentication. 403 means the input or reply was blocked. For an output block the provider has already received the inspected input. 429 indicates per-client limits. 502/503/504 indicate provider failure, service capacity or timeout. Never retry the uninspected input directly. A timeout can occur after the provider incurs cost.
+- Responses have a gateway-generated request ID. Standard output receives JSON metadata with client alias, status, duration, event ID and available category counts. No request bodies, provider error text or credentials are intentionally logged. Retention and access controls for metadata belong to the operator. Logging is best effort, not a durable audit trail.
+
+## Capacity and controls
+
+Each client has an independent fixed 60-second window, concurrency limit, output cap, custom terms and block list. Default limits are 60 attempts/min, two concurrent operations and 512 output tokens. Per-instance defaults are 16 active requests, two inspection workers, 32 waiting inspections, 2.5 s inspection timeout and 30 s upstream deadline. Limits reset on restart and are not distributed. The client key identifies a calling application, not an end user.
+
+Before any live pilot, use a private test environment and assess a representative holdout set. Set approved destinations, identity and purpose checks, a retention policy, request and cost budgets, log access and an incident procedure. Keep actual model credentials away from frontends. For multiple replicas add shared quotas and central metrics. Run a soak test, exercise cancellation and failover and review the deployed integration independently. Use synthetic fixtures for CI.

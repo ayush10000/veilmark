@@ -43,6 +43,7 @@ A label identifies an exact matched substring within this call. It is neither an
 | Aadhaar | Twelve-digit patterns, including some separators | Order IDs can match |
 | Account | Labelled account number patterns | Unlabelled numbers may pass |
 | IFSC | Bank routing code format | A routing code can identify a branch |
+| Card | 13–19 digit patterns passing a Luhn check | Can miss typos and match unrelated numbers |
 | Secret | Selected OTP, PIN, password, token and credential patterns | Always blocks when matched. Does not recognise every credential |
 | Custom | User-defined substrings | Can match within other words |
 

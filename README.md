@@ -4,6 +4,12 @@
 
 [Quick start](#quick-start) · [API reference](docs/API.md) · [Integration guide](docs/INTEGRATION.md) · [Benchmarks](LOAD-TEST.md) · [Contributing](CONTRIBUTING.md)
 
+## Run the LLM proxy
+
+Veilmark 0.3.0 adds a separate Node.js gateway for text-only Chat Completions. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
+
+**Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
+
 ## Why Veilmark exists
 
 A customer asks why a payment failed. Their message includes a UPI ID and a phone number. Your support team wants an AI model to classify the issue. The model needs the problem description, but it can usually do that job without those identifiers.
@@ -29,7 +35,7 @@ Download the repository ZIP, extract it and open **public/index.html**. Choose a
 Use Node.js 20 or later. No dependency installation is needed to run these examples.
 
 ```sh
-git clone https://github.com/ayush10000/veilmark.git
+git clone --branch feature/llm-proxy https://github.com/ayush10000/veilmark.git
 cd veilmark
 node examples/before-send.mjs
 npm test
@@ -43,10 +49,10 @@ This release is **not published on npm**. Build a local package in the cloned re
 npm pack
 ```
 
-Copy `veilmark-0.2.0.tgz` into your application's root and run the following there.
+Copy `veilmark-0.3.0.tgz` into your application's root and run the following there.
 
 ```sh
-npm install ./veilmark-0.2.0.tgz
+npm install ./veilmark-0.3.0.tgz
 ```
 
 Save this example as `demo.mjs` in that application and run `node demo.mjs`.
@@ -87,7 +93,7 @@ Matched secrets always block. Other categories are masked unless you add them to
 
 ## How fast is it?
 
-One local two-worker run completed all 6,000 mixed jobs at an offered 200/s. At 500/s with mixed inputs the harness dropped 43 of 15,000 jobs. These measurements include queueing and use synthetic inputs. They are not service capacity guarantees. See [the full report](LOAD-TEST.md) and [raw results](results/).
+For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed jobs at an offered 200/s. At 500/s with mixed inputs the harness dropped 43 of 15,000 jobs. These measurements include queueing and use synthetic inputs. They are not service capacity guarantees. See [the full report](LOAD-TEST.md) and [raw results](results/).
 
 | Command | Check |
 | --- | --- |
@@ -100,6 +106,6 @@ One local two-worker run completed all 6,000 mixed jobs at an offered 200/s. At 
 
 ## Project status
 
-Version 0.2.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The optional Python prototype is outside this distribution.
+Version 0.3.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The gateway is a pilot implementation. Deployment and data governance remain the operator’s responsibility.
 
 Contributions with synthetic examples are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache 2.0](LICENSE).

@@ -1,0 +1,21 @@
+{
+  "provider": {
+    "url": "https://api.openai.com/v1/chat/completions",
+    "keyEnv": "VEILMARK_PROVIDER_KEY",
+    "model": "gpt-4o-mini"
+  },
+  "clients": [
+    {
+      "id": "support",
+      "keyEnv": "VEILMARK_SUPPORT_KEY",
+      "rpm": 60,
+      "concurrency": 2,
+      "maxTokens": 512,
+      "block": ["Aadhaar", "Card", "Account"],
+      "terms": ["Project Mango"]
+    }
+  ],
+  "workers": 2,
+  "maxConcurrent": 16,
+  "timeoutMs": 30000
+}
