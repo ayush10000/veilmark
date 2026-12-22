@@ -1,0 +1,50 @@
+{
+  "name": "veilmark",
+  "version": "0.2.0",
+  "description": "Local redaction of common Indian identifiers",
+  "main": "./public/veilmark.js",
+  "module": "./index.mjs",
+  "types": "./index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.mjs",
+      "require": "./public/veilmark.js"
+    }
+  },
+  "files": [
+    "public/veilmark.js",
+    "index.mjs",
+    "index.d.ts",
+    "LICENSE",
+    "SECURITY.md",
+    "docs",
+    "examples",
+    "LOAD-TEST.md",
+    "CONTRIBUTING.md"
+  ],
+  "scripts": {
+    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs",
+    "prepack": "npm test",
+    "load": "node load.mjs standard",
+    "load:smoke": "node load.mjs smoke",
+    "load:soak": "node load.mjs soak",
+    "load:stress": "node load.mjs overload",
+    "load:baseline": "node load.mjs baseline"
+  },
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ayush10000/veilmark.git"
+  },
+  "keywords": [
+    "redaction",
+    "privacy",
+    "pii",
+    "india",
+    "masking"
+  ]
+}

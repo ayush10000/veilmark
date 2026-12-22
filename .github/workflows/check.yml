@@ -1,0 +1,26 @@
+name: Verify SDK
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm test
+      - run: |
+          npm pack
+          mkdir "$RUNNER_TEMP/consumer"
+          cp *.tgz load.mjs smoke.mjs consumer.mts "$RUNNER_TEMP/consumer/"
+          cd "$RUNNER_TEMP/consumer"
+          npm init -y
+          npm install --ignore-scripts ./*.tgz typescript@5.9.3
+          node smoke.mjs
+          node load.mjs smoke
+          ./node_modules/.bin/tsc --noEmit --strict --module NodeNext --target ES2022 consumer.mts

@@ -1,0 +1,46 @@
+{
+  "profile": "smoke",
+  "utc": "2026-12-21T15:07:49.158Z",
+  "node": "v22.23.2",
+  "platform": "win32",
+  "cpu": "Intel(R) Core(TM) i3-6100 CPU @ 3.70GHz",
+  "workers": 2,
+  "capacity": 64,
+  "results": [
+    {
+      "name": "smoke",
+      "shape": "mixed",
+      "rate": 100,
+      "seconds": 3,
+      "planned": 300,
+      "done": 300,
+      "failed": 0,
+      "dropped": 0,
+      "decisions": {
+        "masked": 188,
+        "blocked": 75,
+        "unchanged": 37,
+        "exception": 0
+      },
+      "peakQueue": 2,
+      "durationSeconds": 2.993,
+      "completedPerSec": 100,
+      "peakProcessMiB": 77.09,
+      "cpuSeconds": 0.125,
+      "totalMs": {
+        "p50": 8.692,
+        "p95": 20.873,
+        "p99": 31.277,
+        "p100": 38.175
+      },
+      "redactMs": {
+        "p50": 0.489,
+        "p95": 6.144,
+        "p99": 9.314,
+        "p100": 11.608
+      },
+      "targetP95Ms": 150,
+      "pass": true
+    }
+  ]
+}

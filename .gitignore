@@ -1,0 +1,9 @@
+node_modules/
+*.tgz
+.env*
+.vercel/
+*.sqlite*
+*.log
+Open-Veilmark.html
+
+/load-*.json

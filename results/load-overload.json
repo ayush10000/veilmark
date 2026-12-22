@@ -1,0 +1,46 @@
+{
+  "profile": "overload",
+  "utc": "2026-12-21T15:07:43.750Z",
+  "node": "v22.23.2",
+  "platform": "win32",
+  "cpu": "Intel(R) Core(TM) i3-6100 CPU @ 3.70GHz",
+  "workers": 2,
+  "capacity": 64,
+  "results": [
+    {
+      "name": "stress",
+      "shape": "mixed",
+      "rate": 8000,
+      "seconds": 5,
+      "planned": 40000,
+      "done": 24543,
+      "failed": 0,
+      "dropped": 15457,
+      "decisions": {
+        "masked": 15963,
+        "blocked": 5393,
+        "unchanged": 3187,
+        "exception": 0
+      },
+      "peakQueue": 64,
+      "durationSeconds": 5.025,
+      "completedPerSec": 4884.339,
+      "peakProcessMiB": 90.184,
+      "cpuSeconds": 10.657,
+      "totalMs": {
+        "p50": 13.312,
+        "p95": 18.104,
+        "p99": 23.134,
+        "p100": 29.557
+      },
+      "redactMs": {
+        "p50": 0.126,
+        "p95": 1.749,
+        "p99": 2.73,
+        "p100": 6.758
+      },
+      "targetP95Ms": 150,
+      "pass": false
+    }
+  ]
+}

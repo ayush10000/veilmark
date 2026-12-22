@@ -1,0 +1,151 @@
+{
+  "profile": "standard",
+  "utc": "2026-12-21T15:06:01.307Z",
+  "node": "v22.23.2",
+  "platform": "win32",
+  "cpu": "Intel(R) Core(TM) i3-6100 CPU @ 3.70GHz",
+  "workers": 2,
+  "capacity": 64,
+  "results": [
+    {
+      "name": "short",
+      "shape": "short",
+      "rate": 500,
+      "seconds": 10,
+      "planned": 5000,
+      "done": 5000,
+      "failed": 0,
+      "dropped": 0,
+      "decisions": {
+        "masked": 3125,
+        "blocked": 1250,
+        "unchanged": 625,
+        "exception": 0
+      },
+      "peakQueue": 13,
+      "durationSeconds": 10.003,
+      "completedPerSec": 499.864,
+      "peakProcessMiB": 79.113,
+      "cpuSeconds": 4.921,
+      "totalMs": {
+        "p50": 6.5,
+        "p95": 12.952,
+        "p99": 14.836,
+        "p100": 28.738
+      },
+      "redactMs": {
+        "p50": 0.68,
+        "p95": 1.282,
+        "p99": 2.049,
+        "p100": 9.118
+      },
+      "targetP95Ms": 100,
+      "pass": true
+    },
+    {
+      "name": "steady",
+      "shape": "mixed",
+      "rate": 500,
+      "seconds": 30,
+      "planned": 15000,
+      "done": 14957,
+      "failed": 0,
+      "dropped": 43,
+      "decisions": {
+        "masked": 9349,
+        "blocked": 3738,
+        "unchanged": 1870,
+        "exception": 0
+      },
+      "peakQueue": 64,
+      "durationSeconds": 30.003,
+      "completedPerSec": 498.514,
+      "peakProcessMiB": 96.957,
+      "cpuSeconds": 18.235,
+      "totalMs": {
+        "p50": 5.853,
+        "p95": 14.991,
+        "p99": 24.707,
+        "p100": 217.448
+      },
+      "redactMs": {
+        "p50": 0.406,
+        "p95": 4.448,
+        "p99": 7.758,
+        "p100": 31.392
+      },
+      "targetP95Ms": 100,
+      "pass": false
+    },
+    {
+      "name": "burst",
+      "shape": "mixed",
+      "rate": 2000,
+      "seconds": 10,
+      "planned": 20000,
+      "done": 19972,
+      "failed": 0,
+      "dropped": 28,
+      "decisions": {
+        "masked": 12483,
+        "blocked": 4994,
+        "unchanged": 2495,
+        "exception": 0
+      },
+      "peakQueue": 64,
+      "durationSeconds": 10.009,
+      "completedPerSec": 1995.385,
+      "peakProcessMiB": 98.16,
+      "cpuSeconds": 14.782,
+      "totalMs": {
+        "p50": 9.372,
+        "p95": 26.673,
+        "p99": 32.981,
+        "p100": 41.353
+      },
+      "redactMs": {
+        "p50": 0.229,
+        "p95": 2.916,
+        "p99": 5.771,
+        "p100": 23.02
+      },
+      "targetP95Ms": 150,
+      "pass": false
+    },
+    {
+      "name": "limit",
+      "shape": "limit",
+      "rate": 15,
+      "seconds": 15,
+      "planned": 225,
+      "done": 225,
+      "failed": 0,
+      "dropped": 0,
+      "decisions": {
+        "masked": 141,
+        "blocked": 56,
+        "unchanged": 28,
+        "exception": 0
+      },
+      "peakQueue": 0,
+      "durationSeconds": 14.964,
+      "completedPerSec": 15,
+      "peakProcessMiB": 147.008,
+      "cpuSeconds": 5.687,
+      "totalMs": {
+        "p50": 31.408,
+        "p95": 61.243,
+        "p99": 79.888,
+        "p100": 111.739
+      },
+      "redactMs": {
+        "p50": 22.315,
+        "p95": 50.332,
+        "p99": 63.504,
+        "p100": 72.09
+      },
+      "targetP95Ms": 350,
+      "pass": true
+    }
+  ]
+}
