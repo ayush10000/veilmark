@@ -12,6 +12,7 @@ redis.call('ZREMRANGEBYSCORE', KEYS[2], '-inf',ms)
 local n=tonumber(redis.call('GET',KEYS[1]) or '0')
 if n>=rpm then return math.max(1,math.ceil(redis.call('PTTL',KEYS[1])/1000)) end
 if redis.call('ZCARD',KEYS[2])>=cap then return 1 end
+if KEYS[3] and not redis.call('SET',KEYS[3],'1','NX','PX',125000) then return 61 end
 if redis.call('INCR',KEYS[1])==1 then redis.call('PEXPIRE',KEYS[1],60000) end
 redis.call('ZADD',KEYS[2],ms+ttl,ARGV[4])
 redis.call('PEXPIRE',KEYS[2],math.max(ttl+1000,redis.call('PTTL',KEYS[2])))
@@ -33,17 +34,20 @@ export function sharedQuota(config,send=fetch){
     chunks.push(b)
    }
    const data=JSON.parse(Buffer.concat(chunks).toString())
-   if(data.error||!Number.isInteger(data.result)||data.result<0||data.result>60)throw Error()
+   if(data.error||!Number.isInteger(data.result)||data.result<0||data.result>61)throw Error()
    return data.result
   }catch{
    if(res?.body&&!res.body.locked)res.body.cancel().catch(()=>{})
    throw new Failure(503,'quota_unavailable')
   }
  }
- return async(client,id,ttl)=>{
+ return async(client,id,ttl,nonce)=>{
   const prefix='veilmark:{'+config.namespace+':'+client.id+'}'
   const active=prefix+':active'
-  const wait=await run(['EVAL',acquireScript,2,prefix+':rpm',active,client.rpm,client.concurrency,ttl,id])
+  const keys=[prefix+':rpm',active]
+  if(nonce)keys.push(prefix+':grant:'+nonce)
+  const wait=await run(['EVAL',acquireScript,keys.length,...keys,client.rpm,client.concurrency,ttl,id])
+  if(wait===61)throw new Failure(403,'permission_denied')
   return {wait,release:()=>run(['ZREM',active,id])}
  }
 }

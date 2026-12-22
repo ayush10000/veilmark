@@ -6,6 +6,7 @@ public/*
 !public/veilmark.js
 !proxy/
 proxy/*
+!proxy/controls.mjs
 !proxy/config.mjs
 !proxy/pool.mjs
 !proxy/quota.mjs

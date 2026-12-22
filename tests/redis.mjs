@@ -23,5 +23,10 @@ assert.equal(third.wait,0)
 await third.release()
 assert.ok((await a(c,randomUUID(),30000)).wait>0)
 assert.equal((await b({...c,id:'different'},randomUUID(),30000)).wait,0)
+const nonce=randomUUID(), shared={id:'grant',rpm:50,concurrency:2}
+const lease=await a(shared,randomUUID(),5000,nonce)
+assert.equal(lease.wait,0)
+await lease.release()
+await assert.rejects(b(shared,randomUUID(),5000,nonce),/permission_denied/)
 console.log('Redis concurrency, lease expiry, shared RPM and tenant isolation passed')
 

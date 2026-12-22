@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {authorize,chainAudit} from './controls.mjs'
 import {createServer} from 'node:http'
 import {randomUUID} from 'node:crypto'
 import {parseStream,encodeStream} from './stream.mjs'
@@ -11,19 +12,20 @@ const validText=s=>typeof s==='string'&&s.length<=50000&&s.trim().length>0&&
  !/[\x00-\x08\x0b\x0c\x0e-\x1f\p{Cs}]/u.test(s)
 const jsonMime=s=>/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(s||'')
 const decode=b=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b))
-async function incoming(req){
+async function incoming(req,limit){
  requireOr(req.headersDistinct['content-type']?.length===1&&jsonMime(req.headers['content-type'])&&!Object.hasOwn(req.headers,'content-encoding'),415,'expected_json')
  const len=Number(req.headers['content-length'])
- requireOr(!Number.isFinite(len)||len<=131072,413,'request_too_large')
+ requireOr(!Number.isFinite(len)||len<=limit,413,'request_too_large')
  const chunks=[]
  let size=0
  try{
   for await(const b of req.iterator({destroyOnReturn:false})){
    size+=b.length
-   requireOr(size<=131072,413,'request_too_large')
+   requireOr(size<=limit,413,'request_too_large')
    chunks.push(b)
   }
-  return decode(Buffer.concat(chunks))
+  const raw=Buffer.concat(chunks)
+  return {body:decode(raw),raw}
  }catch(e){if(e instanceof Failure)throw e;throw new Failure(400,'invalid_json')}
 }
 
@@ -94,6 +96,7 @@ async function complete(send,cfg,body,signal){
 
 export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,audit=e=>console.log(JSON.stringify(e))}={}){
  const cfg=configure(raw,env)
+ const sign=cfg.auditKey&&chainAudit(cfg.auditKey)
  const acquire=cfg.quota&&sharedQuota(cfg.quota,quotaSend)
  const pool=createPool(cfg.workers,2500)
  let active=0,closing=false
@@ -115,7 +118,8 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
   try{
    requireOr(!closing,503,'closing')
    if(req.method==='GET'&&req.url==='/healthz')return respond(200,{status:'up'})
-   requireOr(req.method==='POST'&&req.url==='/v1/chat/completions',404,'unknown_route')
+   const local=req.url==='/v1/inspect'
+   requireOr(req.method==='POST'&&(local||req.url==='/v1/chat/completions'),404,'unknown_route')
    requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin'),401,'unauthorized')
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
@@ -128,11 +132,17 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    }
    requireOr(active<cfg.maxConcurrent,503,'gateway_busy')
    active++;client.active++;client.used++;admitted=true
-   const body=await incoming(req)
-   const params=validate(body,cfg,client)
+   const {body,raw}=await incoming(req,client.maxInputBytes)
+   if(local)requireOr(only(body,['source','text'])&&['rag','memory','document','tool','output'].includes(body.source)&&validText(body.text),400,'unsupported_request')
+   const params=local?{stream:false}:validate(body,cfg,client)
+   const operation=local?body.source:'chat'
+   const grant=authorize(client,operation,cfg,req.headersDistinct['x-veilmark-grant'],raw)
+   if(grant)event.purpose=grant.purpose
+   event.operation=operation
+   event.region=cfg.region
    event.stream=params.stream
    if(acquire){
-    const attempt=await acquire(client,id,cfg.timeoutMs+15000)
+    const attempt=await acquire(client,id,cfg.timeoutMs+15000,grant?.nonce)
     if(attempt.wait){
      res.setHeader('retry-after',attempt.wait)
      throw new Failure(429,'shared_limit')
@@ -146,12 +156,16 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
     event[stage]=result.counts
     return result.safe
    }
-   const messages=await scan(body.messages,'input')
+   const messages=await scan(local?[{role:'user',content:body.text}]:body.messages,'input')
+   requireOr(!client.disabled&&(!grant||grant.exp>Math.floor(Date.now()/1000)),403,'permission_denied')
+   if(local)return respond(200,{text:messages[0].content,counts:event.input,
+    decision:Object.keys(event.input).length?'masked':'unchanged'})
    requireOr(!controller.signal.aborted&&!res.destroyed,499,'disconnected')
    timer=setTimeout(()=>controller.abort(),cfg.timeoutMs)
    const answer=await complete(send,cfg,{...params,messages},controller.signal)
    clearTimeout(timer)
    const [message]=await scan([{role:'assistant',content:answer.content}],'output')
+   requireOr(!client.disabled,403,'permission_denied')
    respond(200,{id:'chatcmpl-'+id,object:'chat.completion',created:Math.floor(Date.now()/1000),
     model:cfg.model,choices:[{index:0,message,finish_reason:answer.finish_reason}]})
   }catch(err){
@@ -163,12 +177,13 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    if(admitted){client.active--;active--}
    if(lease)try{await lease.release()}catch{event.releaseFailed=true}
    event.durationMs=Math.round(performance.now()-started)
-   try{audit(event)}catch{/* Never include payloads in diagnostic errors. */}
+   try{Promise.resolve(audit(sign?sign(event):event)).catch(()=>{})}catch{/* Never include payloads in diagnostic errors. */}
   }
  })
  server.maxConnections=256
  server.setTimeout(15000+cfg.timeoutMs,s=>s.destroy())
  server.on('close',()=>pool.close())
+ server.revokeClient=cfg.revoke
  server.shutdown=()=>{closing=true;server.close()}
  return server
 }

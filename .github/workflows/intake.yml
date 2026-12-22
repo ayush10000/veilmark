@@ -1,0 +1,33 @@
+name: Offline intake
+on:
+  push:
+    paths: ['intake/**','tests/preflight.py','public/veilmark.js','.github/workflows/intake.yml']
+permissions:
+  contents: read
+jobs:
+  formats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Prepare isolated synthetic fixtures and local models
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y tesseract-ocr poppler-utils fonts-dejavu-core espeak-ng ffmpeg
+          python -m pip install -q defusedxml Pillow python-docx openpyxl pywhispercpp "spacy>=3.8,<3.9"
+          python -m spacy download en_core_web_sm
+          curl --retry 3 --max-time 150 -fsSL https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.en.bin -o "$RUNNER_TEMP/speech.bin"
+          echo "921e4cf8686fdd993dcd081a5da5b6c365bfde1162e72b08d75ac75289920b1f  $RUNNER_TEMP/speech.bin" | sha256sum -c -
+      - name: Run offline model, OCR and document checks
+        run: |
+          export WHISPER_MODEL="$RUNNER_TEMP/speech.bin"
+          export TEST_NER_MODEL="$(python -c 'import en_core_web_sm as m; print(m.load().path)')"
+          python tests/preflight.py --full

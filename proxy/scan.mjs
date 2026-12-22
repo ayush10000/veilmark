@@ -6,6 +6,13 @@ import {redact} from '../index.mjs'
 // since a match cannot be safely assigned to either original role.
 function inspect({messages,policy}){
  const counts={},safe=[],labels=new Map()
+ // Inspect raw context as well as the masked boundary checks below.
+ if(messages.length>1&&policy.strict){
+  const raw=messages.map(m=>m.content.trim())
+  for(const separator of ['',' ']){
+   if(redact(raw.join(separator),policy).text===null)return {denied:true}
+  }
+ }
  for(const {role,content,parts} of messages){
   const result=redact(content,policy)
   if(result.text===null)return {denied:true}

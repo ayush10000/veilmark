@@ -12,7 +12,7 @@ for(const line of rows){
  const {text,entities}=JSON.parse(line)
  const utf=[0]
  for(const char of text)utf.push(utf.at(-1)+char.length)
- const result=redact(text)
+ const result=redact(text,{strict:process.argv.includes('--strict')})
  if(result.decision==='blocked')totals.blocked++
  totals.predicted+=result.entities.length
  let missed=false

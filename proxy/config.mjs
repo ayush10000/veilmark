@@ -8,10 +8,10 @@ export const bounded=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
 function requireValid(test){if(!test)throw Error('Invalid gateway configuration. Check docs/PROXY.md.')}
 const digest=s=>createHash('sha256').update(s).digest()
 export function configure(raw,env){
- requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent','sharedQuota']))
+ requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent','sharedQuota','auditKeyEnv']))
  const {provider,clients,workers=2,timeoutMs=30000,maxConcurrent=16}=raw
  requireValid(bounded(workers,1,8)&&bounded(timeoutMs,100,120000)&&bounded(maxConcurrent,1,128))
- requireValid(only(provider,['url','keyEnv','model'])&&typeof provider.model==='string'&&
+ requireValid(only(provider,['url','keyEnv','model','region'])&&typeof provider.model==='string'&&
   /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,119}$/.test(provider.model))
  const readKey=name=>{
   requireValid(typeof name==='string'&&/^[A-Z][A-Z0-9_]+$/.test(name))
@@ -24,6 +24,16 @@ export function configure(raw,env){
  requireValid(url.protocol==='https:'&&!url.search&&!url.hash&&!url.username&&!url.password&&url.pathname.endsWith('/chat/completions'))
  requireValid(Array.isArray(clients)&&clients.length>=1&&clients.length<=100)
  const seen=new Set([providerKey]),ids=new Set()
+ const region=provider.region??'unassigned'
+ const alias=v=>typeof v==='string'&&/^[a-z0-9_-]{1,40}$/.test(v)
+ requireValid(alias(region))
+ const reserve=name=>{
+  const k=readKey(name)
+  requireValid(!seen.has(k))
+  seen.add(k)
+  return k
+ }
+ const auditKey=Object.hasOwn(raw,'auditKeyEnv')?reserve(raw.auditKeyEnv):null
  let quota=null
  if(Object.hasOwn(raw,'sharedQuota')){
   const q=raw.sharedQuota
@@ -36,7 +46,7 @@ export function configure(raw,env){
   quota={url:endpoint.href,key,namespace:q.namespace}
  }
  const entries=clients.map(c=>{
-  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles']))
+  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles','operations','maxInputBytes','purposes','grantKeyEnv','regions','nextKeyEnv','disabled','strict']))
   const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512,roles=['user','assistant','system','developer']}=c
   requireValid(typeof id==='string'&&/^[a-z0-9_-]{1,40}$/.test(id)&&!ids.has(id))
   requireValid(bounded(rpm,1,60000)&&bounded(concurrency,1,maxConcurrent)&&bounded(maxTokens,1,8192))
@@ -45,18 +55,32 @@ export function configure(raw,env){
   const key=readKey(c.keyEnv)
   requireValid(!seen.has(key)&&key!==id&&id!==providerKey)
   seen.add(key);ids.add(id)
-  const policy=structuredClone({block,terms})
+  const {operations=['chat'],maxInputBytes=131072,disabled=false,strict=true}=c
+  requireValid(Array.isArray(operations)&&operations.length>0&&operations.length<=6&&
+   operations.every(o=>['chat','document','memory','rag','tool','output'].includes(o)))
+  requireValid(bounded(maxInputBytes,1,131072)&&typeof disabled==='boolean'&&typeof strict==='boolean')
+  if(Object.hasOwn(c,'regions'))requireValid(Array.isArray(c.regions)&&c.regions.every(alias)&&
+   region!=='unassigned'&&c.regions.includes(region))
+  const next=Object.hasOwn(c,'nextKeyEnv')?digest(reserve(c.nextKeyEnv)):null
+  const grantKey=Object.hasOwn(c,'grantKeyEnv')?reserve(c.grantKeyEnv):null
+  if(grantKey)requireValid(Array.isArray(c.purposes)&&c.purposes.length>0&&c.purposes.length<=32&&c.purposes.every(alias))
+  else requireValid(!Object.hasOwn(c,'purposes'))
+  const policy=structuredClone({block,terms,strict})
   redact('',policy)
-  return {id,roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
+  return {id,next,grantKey,disabled,maxInputBytes,operations:[...operations],purposes:[...(c.purposes||[])],usedGrants:new Map(),roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
- for(const id of ids)requireValid(!seen.has(id))
+ for(const id of [...ids,region,provider.model,...entries.flatMap(c=>c.purposes)])requireValid(!seen.has(id))
  if(quota)requireValid(!seen.has(quota.namespace))
- return {quota,workers,timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
+ return {quota,workers,region,auditKey,revoke(id){const e=entries.find(e=>e.id===id);if(e)e.disabled=true;return Boolean(e)},timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
   authenticate(header){
    if(!/^Bearer [!-~]{32,512}$/.test(header))return null
    const hash=digest(header.slice(7))
    let selected=null
-   for(const e of entries)if(timingSafeEqual(hash,e.hash))selected=e
+   for(const e of entries){
+    const current=timingSafeEqual(hash,e.hash)
+    const next=e.next&&timingSafeEqual(hash,e.next)
+    if((current||next)&&!e.disabled)selected=e
+   }
    return selected
   }}
 }
