@@ -44,6 +44,7 @@
     "proxy": "node proxy/start.mjs",
     "load:gateway": "node tests/gateway-load.mjs",
     "proxy:demo": "node proxy/start.mjs --demo",
+    "stress:gateway": "node tests/ramp.mjs",
     "soak:gateway": "node tests/gateway-load.mjs --soak"
   },
   "license": "Apache-2.0",

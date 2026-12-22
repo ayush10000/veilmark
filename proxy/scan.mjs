@@ -6,6 +6,14 @@ import {redact} from '../index.mjs'
 // since a match cannot be safely assigned to either original role.
 function inspect({messages,policy}){
  const counts={},safe=[],labels=new Map()
+ let wholeNames=[]
+ if(messages.length>1&&policy.strict){
+  const joint=messages.map(m=>m.content).join(' ')
+  const shared=redact(joint,policy)
+  if(shared.text===null)return {denied:true}
+  wholeNames=shared.entities.filter(e=>e.type==='Name')
+ }
+ let position=0
  // Inspect raw context as well as the masked boundary checks below.
  if(messages.length>1&&policy.strict){
   const raw=messages.map(m=>m.content.trim())
@@ -16,6 +24,13 @@ function inspect({messages,policy}){
  for(const {role,content,parts} of messages){
   const result=redact(content,policy)
   if(result.text===null)return {denied:true}
+  // Do not release a bare name when an earlier turn identified it. Fail
+  // closed when a field scan and the full transcript disagree on a span.
+  for(const span of wholeNames){
+   if(span.start>=position&&span.end<=position+content.length&&
+     !result.entities.some(e=>position+e.start<=span.start&&position+e.end>=span.end))return {denied:true}
+  }
+  position+=content.length+1
   // Flatten only text parts. A join can conceal a value previously bounded
   // by an array edge, so every independent match must still be covered.
   if(parts?.length>1){

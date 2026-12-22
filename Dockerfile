@@ -1,5 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
-FROM node:22-alpine
+FROM node:24-alpine AS node
+FROM alpine:latest
+RUN apk upgrade --no-cache && apk add --no-cache ca-certificates libstdc++ \
+ && addgroup -g 1000 node && adduser -D -u 1000 -G node node
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+RUN node --version
 WORKDIR /app
 ENV NODE_ENV=production
 COPY LICENSE index.mjs ./

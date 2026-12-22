@@ -11,3 +11,9 @@ Open-Veilmark.html
 proxy/local*.json
 *.pem
 *.key
+__pycache__/
+*.pyc
+*.jsonl
+*.wav
+*.bin
+local-evidence/
