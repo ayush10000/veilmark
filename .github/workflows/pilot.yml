@@ -1,0 +1,53 @@
+name: Pilot verification
+on:
+  push:
+    branches: [feature/llm-proxy]
+    paths: ['proxy/**','tests/**','public/veilmark.js','.github/workflows/pilot.yml']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          curl -fsSL --retry 2 --max-time 60 --max-filesize 25000000 'https://huggingface.co/datasets/maskflow-ai/indiapii-bench/resolve/eca9abbc42000198d8ad32c450b3e34a0d4b4171/indiapii-v1.0.jsonl' -o "$RUNNER_TEMP/bench.jsonl"
+          node tests/external.mjs "$RUNNER_TEMP/bench.jsonl"
+  redis:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y redis-server
+          redis-cli ping || redis-server --bind 127.0.0.1 --daemonize yes
+          node tests/redis.mjs
+  inference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          docker run -d --name ollama -p 127.0.0.1:11434:11434 ollama/ollama:latest
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:11434/api/version
+          docker exec ollama ollama pull smollm2:135m
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=localhost" -addext "subjectAltName=IP:127.0.0.1" -keyout "$RUNNER_TEMP/mock.key" -out "$RUNNER_TEMP/mock.pem"
+          NODE_EXTRA_CA_CERTS="$RUNNER_TEMP/mock.pem" TEST_TLS_KEY="$RUNNER_TEMP/mock.key" node tests/model.mjs
+

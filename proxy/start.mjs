@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import {readFileSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
+import {encodeStream} from './stream.mjs'
 import {createGateway} from './server.mjs'
 
 const demo=process.argv.includes('--demo')
@@ -12,9 +13,12 @@ try{
   clients:[{id:'local',keyEnv:'DEMO',block:['Card']}]
  },{
   env:{MOCK:randomBytes(32).toString('hex'),DEMO:process.env.VEILMARK_DEMO_KEY},
-  send:async(_url,opts)=>Response.json({choices:[{finish_reason:'stop',message:{
-   role:'assistant',content:'Local mock received: '+JSON.parse(opts.body).messages.at(-1).content
-  }}]})
+  send:async(_url,opts)=>{
+   const input=JSON.parse(opts.body)
+   const choice={finish_reason:'stop',message:{role:'assistant',content:'Local mock received: '+input.messages.at(-1).content}}
+   const answer={choices:[choice]}
+   return input.stream?new Response(encodeStream(answer),{headers:{'content-type':'text/event-stream'}}):Response.json(answer)
+  }
  }):createGateway(JSON.parse(readFileSync(process.env.VEILMARK_CONFIG,'utf8').replace(/^\uFEFF/,'')))
  server.on('error',()=>{console.error('Gateway failed to listen. Check PORT.');process.exitCode=1})
  server.listen(port,'127.0.0.1',()=>console.error('Veilmark listening on 127.0.0.1:'+port+(demo?' (offline mock)':' (provider enabled)')))

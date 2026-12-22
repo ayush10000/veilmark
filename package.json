@@ -1,6 +1,6 @@
 {
   "name": "veilmark",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Local redaction of common Indian identifiers",
   "main": "./public/veilmark.js",
   "module": "./index.mjs",
@@ -27,10 +27,12 @@
     "proxy/scan.mjs",
     "proxy/server.mjs",
     "proxy/start.mjs",
-    "proxy/example.json"
+    "proxy/example.json",
+    "proxy/stream.mjs",
+    "proxy/quota.mjs"
   ],
   "scripts": {
-    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs",
+    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs",
     "prepack": "npm test",
     "load": "node load.mjs standard",
     "load:smoke": "node load.mjs smoke",
@@ -39,7 +41,8 @@
     "load:baseline": "node load.mjs baseline",
     "proxy": "node proxy/start.mjs",
     "load:gateway": "node tests/gateway-load.mjs",
-    "proxy:demo": "node proxy/start.mjs --demo"
+    "proxy:demo": "node proxy/start.mjs --demo",
+    "soak:gateway": "node tests/gateway-load.mjs --soak"
   },
   "license": "Apache-2.0",
   "engines": {

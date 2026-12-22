@@ -9,7 +9,7 @@ import {tmpdir} from 'node:os'
 import {createGateway} from '../proxy/server.mjs'
 
 const token=()=>randomBytes(32).toString('hex')
-const env={PROVIDER:token(),ONE:token(),TWO:token()}
+const env={REDIS:token(),PROVIDER:token(),ONE:token(),TWO:token()}
 const cfg={provider:{url:'https://model.invalid/v1/chat/completions',model:'support-v1',keyEnv:'PROVIDER'},
  clients:[{id:'one',keyEnv:'ONE',block:['PAN','Card'],terms:['Project Mango']},{id:'two',keyEnv:'TWO'}]}
 const user=content=>({role:'user',content})
@@ -17,9 +17,9 @@ const body=(s='Hello')=>({model:'support-v1',messages:[user(s)]})
 const reply=(content='Contact response@example.org')=>Response.json({
  id:'DONT_ECHO',choices:[{message:{role:'assistant',content,metadata:'DONT_ECHO'},finish_reason:'stop'}]
 })
-async function setup(t,handler=()=>reply(),config=cfg){
+async function setup(t,handler=()=>reply(),config=cfg,quotaSend=undefined){
  const audit=[],calls=[]
- const server=createGateway(config,{env,audit:e=>audit.push(e),send:(url,opts)=>{
+ const server=createGateway(config,{env,quotaSend,audit:e=>audit.push(e),send:(url,opts)=>{
   calls.push({url,headers:opts.headers,data:JSON.parse(opts.body),redirect:opts.redirect})
   return handler(opts)
  }})
@@ -34,7 +34,7 @@ async function setup(t,handler=()=>reply(),config=cfg){
   }},res=>{
    let s='';res.setEncoding('utf8')
    res.on('data',chunk=>s+=chunk)
-   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,json:JSON.parse(s)}))
+   res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,json:res.headers['content-type'].startsWith('text/event-stream')?s:JSON.parse(s)}))
   })
   req.on('error',reject)
   req.setTimeout(8000,()=>req.destroy(Error('test timeout')))
@@ -79,7 +79,7 @@ test('permissions, UTF-8, body size, model and unsupported fields fail before di
  assert.equal((await post(body(),env.ONE,{'content-type':'text/plain'})).status,415)
  assert.equal((await post(body(),env.ONE,{},'/v1/chat/completions?extra=1')).status,404)
  for(const payload of ['{',Buffer.from([255]),body(''),body('\ud800'),{...body(),model:'other'},
-   {...body(),messages:[user([{type:'text',text:'unsupported'}])]}, {...body(),stream:true},
+   {...body(),messages:[user([{type:'text',text:'unsupported'}])]}, {...body(),stream:"yes"},
    {...body(),tools:[]},{...body(),messages:[{...user('x'),name:'hidden'}]},
    {...body(),temperature:5},{...body(),max_completion_tokens:513}
  ])assert.equal((await post(payload)).status,400)
@@ -131,4 +131,37 @@ test('per-client concurrency, rate and isolation',async t=>{
  assert.equal((await pending).status,200)
  assert.equal((await post(body())).status,429)
  assert.equal(calls.length,2)
+})
+
+test('SSE holds every byte until split identifiers and late secrets have been inspected',async t=>{
+ const event=(content,finish_reason=null)=>'data: '+JSON.stringify({choices:[{index:0,delta:{content},finish_reason}]})+'\n\n'
+ const stream=(a,b)=>new Response(new ReadableStream({start(c){
+  for(const byte of Buffer.from(event(a)+event(b,'stop')+'data: [DONE]\n\n'))c.enqueue(Uint8Array.of(byte))
+  c.close()
+ }}),{headers:{'content-type':'text/event-stream'}})
+ const responses=[stream('₹ mail foo@','example.org'),stream('private prefix OT','P 123456'),stream('PAN ABCD','E1234F')]
+ const {post,calls}=await setup(t,()=>responses.shift())
+ const q={...body('Email test@sample.org'),stream:true}
+ const r=await post(q)
+ assert.equal(r.status,200)
+ assert.match(r.json,/EMAIL_1/)
+ assert.doesNotMatch(r.json,/foo|example.org/)
+ assert.equal(calls[0].data.messages[0].content,'Email [EMAIL_1]')
+ for(let i=0;i<2;i++){
+  const bad=await post(q)
+  assert.equal(bad.status,403)
+  assert.doesNotMatch(JSON.stringify(bad),/private prefix|123456|ABCDE/)
+ }
+})
+test('quota service sees only aliases and lease metadata, no model data',async t=>{
+ const values=[1,0,1,null],commands=[]
+ const send=async(_,opts)=>{
+  commands.push(JSON.parse(opts.body))
+  return Response.json({result:values.shift()})
+ }
+ const {post,calls}=await setup(t,()=>reply(),{...cfg,sharedQuota:{url:'https://redis.invalid',keyEnv:'REDIS',namespace:'test'}},send)
+ for(const status of [429,200,503])assert.equal((await post(body('sensitive fixture'))).status,status)
+ assert.equal(calls.length,1)
+ assert.deepEqual(commands.map(c=>c[0]),['EVAL','EVAL','ZREM','EVAL'])
+ assert.doesNotMatch(JSON.stringify(commands),/sensitive fixture/)
 })

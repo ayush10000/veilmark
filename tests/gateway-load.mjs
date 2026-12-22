@@ -10,11 +10,15 @@ import assert from 'node:assert/strict'
 const key=()=>randomBytes(32).toString('hex')
 const env={CLIENT:key(),PROVIDER:key()}
 const socketPath=process.platform==='win32'?'\\\\.\\pipe\\veil-'+randomUUID():join(tmpdir(),randomUUID()+'.sock')
-const N=1000, concurrency=8, times=[]
+const soak=process.argv.includes('--soak')
+const seconds=soak?300:0, rate=40
+const N=soak?seconds*rate:1000, concurrency=8, times=[]
+const rss=[]
+let maxLag=0
 let calls=0,bad=0,events=0
 const server=createGateway({
  provider:{url:'https://mock.invalid/v1/chat/completions',model:'demo',keyEnv:'PROVIDER'},
- clients:[{id:'bench',keyEnv:'CLIENT',rpm:2000,concurrency}],
+ clients:[{id:'bench',keyEnv:'CLIENT',rpm:4000,concurrency}],
  workers:2
 },{env,audit:()=>events++,send:async(_,opts)=>{
  calls++
@@ -49,16 +53,30 @@ server.listen(socketPath)
 await once(server,'listening')
 try{
  const start=performance.now()
+ const monitor=setInterval(()=>{
+  rss.push(Math.round(process.memoryUsage.rss()/1048576))
+  if(rss.length%60===0) console.log({seconds:rss.length,completed:times.length,rssMiB:rss.at(-1)})
+ },1000)
+ monitor.unref()
  const jobs=await Promise.allSettled(Array.from({length:concurrency},async(_,offset)=>{
-  for(let i=offset;i<N;i+=concurrency)await run(i)
+  for(let i=offset;i<N;i+=concurrency){
+   if(soak){
+    const due=start+i*1000/rate
+    await new Promise(resolve=>setTimeout(resolve,Math.max(0,due-performance.now())))
+    maxLag=Math.max(maxLag,performance.now()-due)
+   }
+   await run(i)
+  }
  }))
+ clearInterval(monitor)
  const sec=(performance.now()-start)/1000
  for(const j of jobs)if(j.status==='rejected')throw j.reason
  assert.equal(times.length,N)
- assert.equal(calls,800)
+ assert.equal(calls,N*0.8)
  assert.equal(events,N)
  assert.equal(bad,0)
  times.sort((a,b)=>a-b)
  const pct=n=>+times[Math.ceil(N*n/100)-1].toFixed(2)
+ if(soak)console.log({elapsed:sec,peakMiB:Math.max(...rss),maxLag,endMiB:rss.at(-1)})
  console.log({N,concurrency,mockCalls:calls,withheld:N-calls,bad,requestsPerSec:Math.round(N/sec),p50ms:pct(50),p95ms:pct(95),p99ms:pct(99)})
 }finally{server.shutdown()}

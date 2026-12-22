@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: Apache-2.0
 import {createServer} from 'node:http'
 import {randomUUID} from 'node:crypto'
+import {parseStream,encodeStream} from './stream.mjs'
+import {sharedQuota} from './quota.mjs'
 import {configure,only,bounded} from './config.mjs'
 import {createPool,Failure} from './pool.mjs'
 
@@ -28,7 +30,7 @@ async function incoming(req){
 function validate(body,cfg,client){
  const valid=ok=>requireOr(ok,400,'unsupported_request')
  valid(only(body,['model','messages','stream','temperature','max_completion_tokens']))
- valid(body.model===cfg.model&&(!Object.hasOwn(body,'stream')||body.stream===false))
+ valid(body.model===cfg.model&&(!Object.hasOwn(body,'stream')||typeof body.stream==='boolean'))
  valid(Array.isArray(body.messages)&&bounded(body.messages.length,1,32))
  let units=0
  for(const m of body.messages){
@@ -39,7 +41,7 @@ function validate(body,cfg,client){
  requireOr(units<=50000,413,'request_too_large')
  const max=Object.hasOwn(body,'max_completion_tokens')?body.max_completion_tokens:client.maxTokens
  valid(bounded(max,1,client.maxTokens))
- const params={model:cfg.model,stream:false,max_completion_tokens:max}
+ const params={model:cfg.model,stream:body.stream===true,max_completion_tokens:max}
  if(Object.hasOwn(body,'temperature')){
   valid(Number.isFinite(body.temperature)&&body.temperature>=0&&body.temperature<=2)
   params.temperature=body.temperature
@@ -54,13 +56,19 @@ async function complete(send,cfg,body,signal){
   reply=await send(cfg.url,{method:'POST',redirect:'error',signal,
    headers:{'Content-Type':'application/json',Authorization:'Bearer '+cfg.providerKey},
    body:JSON.stringify(body)})
-  if(!reply.ok||!jsonMime(reply.headers.get('content-type'))||!reply.body)throw Error()
+  const mime=reply.headers.get('content-type')
+  if(!reply.ok||!reply.body||!(body.stream?/^text\/event-stream(?:\s*;\s*charset=utf-8)?$/i.test(mime):jsonMime(mime)))throw Error()
   let bytes=0
   const chunks=[]
   for await(const part of reply.body){
    bytes+=part.length
    if(bytes>262144)throw Error()
    chunks.push(part)
+  }
+  if(body.stream){
+   const result=parseStream(Buffer.concat(chunks))
+   if(!validText(result.content))throw Error()
+   return result
   }
   const data=decode(Buffer.concat(chunks))
   if(!Array.isArray(data.choices)||data.choices.length!==1)throw Error()
@@ -74,22 +82,24 @@ async function complete(send,cfg,body,signal){
  }
 }
 
-export function createGateway(raw,{env=process.env,send=fetch,audit=e=>console.log(JSON.stringify(e))}={}){
+export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,audit=e=>console.log(JSON.stringify(e))}={}){
  const cfg=configure(raw,env)
+ const acquire=cfg.quota&&sharedQuota(cfg.quota,quotaSend)
  const pool=createPool(cfg.workers,2500)
  let active=0,closing=false
  const server=createServer({requestTimeout:15000,headersTimeout:10000,connectionsCheckingInterval:1000,
   maxHeaderSize:8192,keepAliveTimeout:5000},async(req,res)=>{
   const id=randomUUID(),started=performance.now(),event={id,at:new Date().toISOString()}
   const controller=new AbortController()
-  let client,admitted=false,timer
+  let client,admitted=false,timer,lease
   res.on('close',()=>{if(!res.writableFinished)controller.abort()})
   const respond=(status,payload)=>{
    event.status=status
    if(!res.destroyed&&!res.headersSent){
-    res.writeHead(status,{'content-type':'application/json','cache-control':'no-store','x-request-id':id,
+    const stream=status===200&&event.stream
+    res.writeHead(status,{'content-type':stream?'text/event-stream; charset=utf-8':'application/json','cache-control':'no-store','x-request-id':id,
       'x-content-type-options':'nosniff',...(!req.complete?{connection:'close'}:{})})
-    res.end(JSON.stringify(payload))
+    res.end(stream?encodeStream(payload):JSON.stringify(payload))
    }
   }
   try{
@@ -110,6 +120,15 @@ export function createGateway(raw,{env=process.env,send=fetch,audit=e=>console.l
    active++;client.active++;client.used++;admitted=true
    const body=await incoming(req)
    const params=validate(body,cfg,client)
+   event.stream=params.stream
+   if(acquire){
+    const attempt=await acquire(client,id,cfg.timeoutMs+15000)
+    if(attempt.wait){
+     res.setHeader('retry-after',attempt.wait)
+     throw new Failure(429,'shared_limit')
+    }
+    lease=attempt
+   }
    const scan=async(messages,stage)=>{
     const result=await pool.inspect({messages,policy:client.policy})
     requireOr(!result.failed,503,'inspection_failed')
@@ -132,6 +151,7 @@ export function createGateway(raw,{env=process.env,send=fetch,audit=e=>console.l
   }finally{
    clearTimeout(timer)
    if(admitted){client.active--;active--}
+   if(lease)try{await lease.release()}catch{event.releaseFailed=true}
    event.durationMs=Math.round(performance.now()-started)
    try{audit(event)}catch{/* Never include payloads in diagnostic errors. */}
   }

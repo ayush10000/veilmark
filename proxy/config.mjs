@@ -8,7 +8,7 @@ export const bounded=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
 function requireValid(test){if(!test)throw Error('Invalid gateway configuration. Check docs/PROXY.md.')}
 const digest=s=>createHash('sha256').update(s).digest()
 export function configure(raw,env){
- requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent']))
+ requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent','sharedQuota']))
  const {provider,clients,workers=2,timeoutMs=30000,maxConcurrent=16}=raw
  requireValid(bounded(workers,1,8)&&bounded(timeoutMs,100,120000)&&bounded(maxConcurrent,1,128))
  requireValid(only(provider,['url','keyEnv','model'])&&typeof provider.model==='string'&&
@@ -24,6 +24,17 @@ export function configure(raw,env){
  requireValid(url.protocol==='https:'&&!url.search&&!url.hash&&!url.username&&!url.password&&url.pathname.endsWith('/chat/completions'))
  requireValid(Array.isArray(clients)&&clients.length>=1&&clients.length<=100)
  const seen=new Set([providerKey]),ids=new Set()
+ let quota=null
+ if(Object.hasOwn(raw,'sharedQuota')){
+  const q=raw.sharedQuota
+  requireValid(only(q,['url','keyEnv','namespace'])&&typeof q.namespace==='string'&&/^[a-z0-9_-]{1,48}$/.test(q.namespace))
+  const endpoint=new URL(q.url)
+  requireValid(endpoint.protocol==='https:'&&!endpoint.search&&!endpoint.hash&&!endpoint.username&&!endpoint.password&&endpoint.pathname==='/')
+  const key=readKey(q.keyEnv)
+  requireValid(!seen.has(key))
+  seen.add(key)
+  quota={url:endpoint.href,key,namespace:q.namespace}
+ }
  const entries=clients.map(c=>{
   requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens']))
   const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512}=c
@@ -36,7 +47,7 @@ export function configure(raw,env){
   redact('',policy)
   return {id,hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
- return {workers,timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
+ return {quota,workers,timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
   authenticate(header){
    if(!/^Bearer [!-~]{32,512}$/.test(header))return null
    const hash=digest(header.slice(7))
