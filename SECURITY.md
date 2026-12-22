@@ -2,6 +2,22 @@
 
 Use fabricated data in reports. Report unexpected disclosure privately through the maintainer of your distribution. Do not paste customer text, logs, secrets, or real identifiers in a public issue. Include version, platform, synthetic reproducer and expected result. This archive has no public reporting inbox or support SLA.
 
-Veilmark checks a single complete plain-text string. Do not rely on frontend code for enforcement. Check again at a trusted boundary. Reject unsupported content, exceptions and blocked responses. Never retry raw text or log the input. Keep outbound integrations disabled unless separate application controls approve the result. Sensitive context and derived metadata may remain even after masking.
+Each SDK call checks one complete plain-text string. The gateway checks each role, text part and reconstructed response. Do not rely on frontend code for enforcement. Check again at a trusted boundary. Reject unsupported content, exceptions and blocked responses. Never retry raw text or log the input. Keep outbound integrations disabled unless separate application controls approve the result. Sensitive context and derived metadata may remain even after masking.
 
 There is no guarantee of detection. Review output before sharing. Attachments, split streams, encoded input, indirect identifiers, free-form names, arbitrary secrets and unlabelled numbers are outside the coverage guarantee. No compliance certification is implied.
+
+## Gateway review for 0.4.0
+
+This is a developer review with automated checks. Independent assessors have not audited this release. For background see [OWASP guidance on sensitive information disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/). The gateway holds plaintext in process memory during inspection. A missed value can reach the model, even if the returning answer is later blocked.
+
+| Boundary | Tested protections | Responsibility outside this process |
+| --- | --- | --- |
+| Application to gateway | Separate bearer keys, role allowlists, request size bounds, header validation and strict text fields | Authenticate people and authorize use. Keep keys server side. Prevent direct upstream access |
+| Gateway to model | Rebuilt payload, fixed HTTPS destination, blocked redirects, no caller credentials or arbitrary metadata | Restrict outbound networking, approve provider retention and model choices |
+| Model to application | Complete UTF-8 scan, rejection of truncated output, unsupported fields excluded, generic errors | Treat all replies as untrusted text. Handle prompt injection separately and never execute reply content |
+| Monitoring | Payload-free audit events, credential separation and no-store response headers | Disable request capture in proxies and tracing. Restrict access to counts, disable core dumps and define a retention window |
+| Availability | Worker deadlines, local concurrency, optional shared leases and fail-closed quota acquisition | Rate-limit unauthenticated traffic at ingress. Test real replica failures and enforce cost controls |
+
+Reproduce the local review with `npm test`. Inspect [gateway tests](tests/proxy.test.mjs), [SSE tests](tests/stream.test.mjs), [HTTPS checks](tests/network.mjs) and [Redis checks](tests/redis.mjs) before changing policy. Test only with synthetic data in isolated environments.
+
+Before enabling live data, obtain an independent review of the deployed system, including credentials, ingress, network egress, data flows, logs, policy overrides and incident handling. Record findings and retest fixes. If a disclosure is suspected, suspend forwarding, revoke affected credentials, preserve restricted metadata and follow the organization's incident process. Recovery must never route uninspected messages directly to a provider.

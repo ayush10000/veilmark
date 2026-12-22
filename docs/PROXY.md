@@ -35,7 +35,7 @@ Use PowerShell 7 for -MaskInput. In Bash set the same variable with `export VEIL
 ## Connect an approved provider
 
 1. Copy [the template](../proxy/example.json) outside the public directory to a protected configuration path. Set VEILMARK_CONFIG to the path. JSON fields are case sensitive.
-2. Set the exact HTTPS URL ending in /chat/completions and one supported model. The template is illustrative. Confirm model access, cost, data use and retention before enabling it. The provider must accept max_completion_tokens and non-streaming text. Redirects are rejected. Protect configuration writes and restrict outbound destinations at the network layer.
+2. Set the exact HTTPS URL ending in /chat/completions and one supported model. The template is illustrative. Confirm model access, cost, data use and retention before enabling it. The provider must accept max_completion_tokens and the selected JSON or SSE response mode. Redirects are rejected. Protect configuration writes and restrict outbound destinations at the network layer.
 3. Inject VEILMARK_PROVIDER_KEY and VEILMARK_SUPPORT_KEY through your deployment secret manager. Use distinct high-entropy values, 32–512 printable non-space ASCII characters. Configuration contains variable names, not their values. Custom terms can themselves be sensitive.
 4. Run `npm run proxy`. The service listens only on 127.0.0.1, port 8787 unless PORT is set. Place the caller or a TLS reverse proxy in the same network namespace. Keep this service private. The Vercel playground is a separate static website. It does not run the server.
 5. Send synthetic traffic first. GET /healthz indicates process liveness only. Rotate keys by updating the environment and restarting the service.
@@ -63,14 +63,42 @@ An existing client can point its base URL at http://127.0.0.1:8787/v1 if it send
 
 ## Contract and failure behaviour
 
-- Only POST /v1/chat/completions. UTF-8 JSON up to 128 KiB, no compression. One to 32 plain string messages with role system, developer, assistant or user. Combined length including one unit per message is capped at 50,000 UTF-16 units.
-- Allowed optional fields are stream=false, temperature from 0 to 2, and positive integer max_completion_tokens up to the client cap. Tools, attachments, metadata, custom provider options, alternate routes and streaming are rejected. An unsupported upstream response, more than one choice, unsupported finish reason, non-text content or a response over 256 KiB is withheld.
+- Only POST /v1/chat/completions. UTF-8 JSON up to 128 KiB, no compression. One to 32 messages. Use a string or an array of `{"type":"text","text":"..."}` parts, with up to 64 parts across the request. Parts are concatenated exactly, so include any spaces needed. The scanner checks individual parts and the combined text. The provider receives only a flattened string. Configure client `roles` to restrict access. The sample permits `user` and `assistant`. Omitting the list permits those roles plus `system` and `developer` for compatibility. Combined length including one unit per message is capped at 50,000 UTF-16 units.
+- Allowed optional fields are a boolean `stream` (default false), temperature from 0 to 2, and positive integer max_completion_tokens up to the client cap. Tools, attachments, metadata, custom provider options, alternate routes, image and audio parts are rejected. An unsupported upstream response, more than one choice, finish reason other than `stop` (including truncated `length` replies), non-text content or a response over 256 KiB is withheld.
 - Worker threads inspect complete messages. Identical matches within the request share labels. The reply has a separate label map. Additional checks test adjacent masked message boundaries joined directly or with a space. Encoded, paraphrased or arbitrarily fragmented data may still pass. Labels can occur naturally in untrusted input. Do not use them for authorisation or re-identification.
 - 400/413/415 indicate invalid or unsupported input. 401 indicates failed authentication. 403 means the input or reply was blocked. For an output block the provider has already received the inspected input. 429 indicates per-client limits. 502/503/504 indicate provider failure, service capacity or timeout. Never retry the uninspected input directly. A timeout can occur after the provider incurs cost.
 - Responses have a gateway-generated request ID. Standard output receives JSON metadata with client alias, status, duration, event ID and available category counts. No request bodies, provider error text or credentials are intentionally logged. Retention and access controls for metadata belong to the operator. Logging is best effort, not a durable audit trail.
 
 ## Capacity and controls
 
-Each client has an independent fixed 60-second window, concurrency limit, output cap, custom terms and block list. Default limits are 60 attempts/min, two concurrent operations and 512 output tokens. Per-instance defaults are 16 active requests, two inspection workers, 32 waiting inspections, 2.5 s inspection timeout and 30 s upstream deadline. Limits reset on restart and are not distributed. The client key identifies a calling application, not an end user.
+Each client has an independent fixed 60-second window, concurrency limit, output cap, custom terms and block list. Default limits are 60 attempts/min, two concurrent operations and 512 output tokens. Per-instance defaults are 16 active requests, two inspection workers, 32 waiting inspections, 2.5 s inspection timeout and 30 s upstream deadline. Local counters reset on restart. For shared limits, configure the optional store below. The client key identifies a calling application, not an end user.
 
-Before any live pilot, use a private test environment and assess a representative holdout set. Set approved destinations, identity and purpose checks, a retention policy, request and cost budgets, log access and an incident procedure. Keep actual model credentials away from frontends. For multiple replicas add shared quotas and central metrics. Run a soak test, exercise cancellation and failover and review the deployed integration independently. Use synthetic fixtures for CI.
+Before any live pilot, use a private test environment and assess a representative holdout set. Set approved destinations, identity and purpose checks, a retention policy, request and cost budgets, log access and an incident procedure. Keep actual model credentials away from frontends. For multiple replicas use the same shared quotas and collect central metrics. Run a soak test, exercise cancellation and failover and review the deployed integration independently. Use synthetic fixtures for CI.
+
+## Buffered SSE
+
+Set `stream: true` and use an SSE reader after checking HTTP status. The provider must send UTF-8 data events with a single text choice, a stop event and `[DONE]`. The gateway buffers up to 256 KiB and 8,192 events, reconstructs the assistant text, inspects it and emits one sanitized content event, a finish event and `[DONE]`. This adds the full generation time to first output. Set the client's timeout accordingly. A late secret withholds the entire response. Blocked or invalid streams return an ordinary JSON error before any text. Provider IDs, usage, tools and other metadata are never relayed.
+
+## Shared quotas for multiple replicas
+
+Add this property at the top level of the JSON configuration alongside `provider` and `clients`.
+
+```json
+{
+  "sharedQuota": {
+    "url": "https://your-redis-rest-host.example/",
+    "keyEnv": "VEILMARK_QUOTA_KEY",
+    "namespace": "support_staging"
+  }
+}
+```
+
+Use a Redis REST service accepting JSON command arrays over HTTPS with bearer authentication, numeric `{"result":0}` style responses and support for `EVAL` and `ZREM`. A native redis:// socket requires a separate REST adapter. Keep the quota token separate from provider and client keys. Limit access to the namespace. Use the same namespace, aliases, limits and policies on each replica. Separate environments must have distinct namespaces.
+
+Each replica still enforces local limits. After schema validation, an atomic Redis operation applies a fixed 60-second request window and concurrent leases per client. It uses server time and releases the lease after processing. Abandoned leases expire after the provider deadline plus 15 seconds. Shared denials return 429 with Retry-After. An unavailable quota store or invalid reply returns 503 before inference. Failed release sets `releaseFailed` in the audit event. Only aliases, lease IDs, commands and limits go to the store. Keep aliases free of personal information.
+
+The shared store does not provide global spend control, user authentication, automatic failover or a global ceiling across different clients. Test replica restarts, eviction, delayed releases and store outages in staging. Use a dedicated, monitored store with eviction disabled for these keys.
+
+## Verify your approved provider
+
+Run a private gateway using the template, a test account, a model accepting temperature zero, a token cap of at least 256 and a budget for two short calls. In another terminal set `VEILMARK_SUPPORT_KEY` securely to its client key and `VEILMARK_TEST_MODEL` to its configured model. Set `PORT` if different from 8787. Then run `node examples/check-provider.mjs`. The probe contacts only your local gateway and requests one OTP block followed by JSON and buffered SSE using synthetic data. Two requests can incur provider charges. The probe prints no replies. Confirm the provider received two masked prompts through an approved test capture. Success alone cannot prove provider retention, billing or downstream handling.

@@ -6,9 +6,11 @@
 
 ## Run the LLM proxy
 
-Veilmark 0.3.0 adds a separate Node.js gateway for text-only Chat Completions. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
+Veilmark 0.4.0 includes a Node.js gateway for text Chat Completions. It accepts strings and text parts, supports JSON and buffered server-sent events (SSE), and can coordinate per-client quotas using Redis. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
 
 **Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
+
+**Use synthetic traffic while evaluating this branch.** The detector still missed names and addresses in 52 unblocked synthetic documents. Replies are released only after inspection, so streaming clients wait for the complete answer. Images, audio, documents and tools are rejected.
 
 ## Why Veilmark exists
 
@@ -49,10 +51,10 @@ This release is **not published on npm**. Build a local package in the cloned re
 npm pack
 ```
 
-Copy `veilmark-0.3.0.tgz` into your application's root and run the following there.
+Copy `veilmark-0.4.0.tgz` into your application's root and run the following there.
 
 ```sh
-npm install ./veilmark-0.3.0.tgz
+npm install ./veilmark-0.4.0.tgz
 ```
 
 Save this example as `demo.mjs` in that application and run `node demo.mjs`.
@@ -98,6 +100,8 @@ For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed j
 | Command | Check |
 | --- | --- |
 | `npm test` | Detectors, regressions, generated PAN variants and integration example |
+| `npm run load:gateway` | 1,000 local requests through the gateway and a mock provider |
+| `npm run soak:gateway` | 12,000 local requests over five minutes |
 | `npm run load:smoke` | Three-second local load check |
 | `npm run load:baseline` | Mixed inputs at 200 jobs/s |
 | `npm run load` | Four scenarios including the input limit |
@@ -106,6 +110,6 @@ For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed j
 
 ## Project status
 
-Version 0.3.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The gateway is a pilot implementation. Deployment and data governance remain the operator’s responsibility.
+Version 0.4.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The gateway is a pilot implementation. Deployment and data governance remain the operator’s responsibility.
 
 Contributions with synthetic examples are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache 2.0](LICENSE).

@@ -16,7 +16,7 @@ const tls=createServer({cert:readFileSync(process.env.NODE_EXTRA_CA_CERTS),key:r
   for await(const b of req)raw+=b
   calls++
   const payload=JSON.parse(raw)
-  assert.ok(['Say hello to [EMAIL_1].','Reply with just OK. Test recipient: [EMAIL_1].'].includes(payload.messages[0].content))
+  assert.equal(payload.messages[0].content,'Say hello to [EMAIL_1].')
   assert.equal(payload.model,model)
   const upstream=await fetch('http://127.0.0.1:11434/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json'},body:raw,signal:AbortSignal.timeout(85000)})
   res.writeHead(upstream.status,{'content-type':upstream.headers.get('content-type')})

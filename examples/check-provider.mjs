@@ -8,7 +8,7 @@ import {pathToFileURL} from 'node:url'
 export async function checkProvider({key,model,port=8787,socketPath}){
  if(!/^[!-~]{32,512}$/.test(key||'')||!model||!Number.isInteger(port)||port<1||port>65535)throw Error()
  for(const [stream,blocked] of [[false,true],[false,false],[true,false]]){
-  const content=blocked?'OTP: 123456':'Reply with just OK. Test recipient: synthetic@example.org.'
+  const content=blocked?'OTP: 123456':'Say hello to synthetic@example.org.'
   await new Promise((resolve,reject)=>{
    const req=request({method:'POST',host:'127.0.0.1',port,socketPath,path:'/v1/chat/completions',
     agent:false,signal:AbortSignal.timeout(150000),
@@ -36,7 +36,7 @@ export async function checkProvider({key,model,port=8787,socketPath}){
     })
    })
    req.on('error',reject)
-   req.end(JSON.stringify({model,stream,messages:[{role:'user',content}],max_completion_tokens:64}))
+   req.end(JSON.stringify({model,stream,messages:[{role:'user',content}],temperature:0,max_completion_tokens:256}))
   })
  }
 }

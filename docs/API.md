@@ -40,11 +40,21 @@ A label identifies an exact matched substring within this call. It is neither an
 | Email | Addresses containing a dotted domain | Limited address grammar |
 | UPI | Handle-like strings such as demo@bank | Dotted domains are classified as Email |
 | PAN | Five letters, four digits and a letter | No government verification |
-| Aadhaar | Twelve-digit patterns, including some separators | Order IDs can match |
+| Aadhaar | Twelve-digit patterns and common masked forms | Order IDs can match |
 | Account | Labelled account number patterns | Unlabelled numbers may pass |
 | IFSC | Bank routing code format | A routing code can identify a branch |
 | Card | 13–19 digit patterns passing a Luhn check | Can miss typos and match unrelated numbers |
 | Secret | Selected OTP, PIN, password, token and credential patterns | Always blocks when matched. Does not recognise every credential |
+| GSTIN | Indian tax registration format | No validity check |
+| ABHA | Grouped health ID or labelled 14-digit value | Addresses may match UPI |
+| DrivingLicence | State, office, year and serial | Legacy forms may differ |
+| Vehicle | Common registration and BH formats | Other codes can match |
+| VoterID | Three letters followed by seven digits | Partial EPIC coverage |
+| Passport | Letter and seven digits with an optional separator after two digits | Other reference numbers may match |
+| Address | Short numbered addresses following a label | May include adjacent prose or miss part of a multi-line address |
+| PostalCode | Labelled six-digit postal fields | Ambiguous PINs can still trigger a block |
 | Custom | User-defined substrings | Can match within other words |
 
 The detector normalises characters, removes certain formatting characters and maps matches back to original offsets. Overlapping spans merge. A blocking match takes priority. An email prefix that resembles a UPI handle is excluded from UPI matching. When blocking all email-like addresses, configure both categories. Test ambiguities before deploying.
+
+Names include selected timestamped chat speakers and repeated spellings of up to 32 detected names in the same input. Exact repetitions can refer to different people or ordinary words. No names are remembered across messages. A narrowly formatted dated reference such as `Order reference: ORD-20260101-1234` is excluded from default Aadhaar masking. Add `Aadhaar` to `block` to enforce the stricter rule even for this format. Never use a category match to verify a document or authenticate a person.
