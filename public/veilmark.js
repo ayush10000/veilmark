@@ -9,9 +9,9 @@ const patterns={
  DrivingLicence:/\b[a-z]{2}[ -]?\d{2}[ -]?(?:19|20)\d{2}[ -]?\d{7}\b/gi,
  Vehicle:/\b(?:[a-z]{2}[ -]?\d{1,2}[ -]?[a-z]{1,3}[ -]?\d{4}|\d{2}[ -]?bh[ -]?\d{4}[ -]?[a-z]{1,2})\b/gi,
  VoterID:/\b[a-z]{3}\d{7}\b/gi,
- Passport:/\b[a-z]\d{7}\b/gi,
+ Passport:/\b[a-z]\d{2}[ -]?\d{5}\b/gi,
  PostalCode:/\b(?:pin[ -]?code|postal(?:[ -]code)?|zip(?:[ -]code)?)\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}([1-9]\d{5})\b/gi,
- Address:/\b(?:address|pata|deliver to|ship to|residing at|live at)\s{0,8}(?:(?:is|hai)\s{1,6})?[:=-]?\s{0,8}((?=[^;\n]{0,60}\d)[\p{L}\p{M}\d#][\p{L}\p{M}\d .,/#()'-]{5,219}?)(?=\s+(?:(?:pin|zip|postal)[ -]?code|phone|mobile|email|please|pls|contact|pan|aadhaar|city|state)\b|[;!?\n]|[.](?:\s+[A-Z][a-z]+\s|$)|$)/giu,
+ Address:/\b(?:address|pata|deliver to|ship to|residing at|live at)\s{0,8}(?:(?:is|hai)\s{1,6})?[:=-]?\s{0,8}((?=[^;\n]{0,60}\d)[\p{L}\p{M}\d#][\p{L}\p{M}\d .,/#()'-]{5,219}?)(?=\s+(?:pin(?:[ -]?code)?|(?:zip|postal)[ -]?code|employee +id|phone|mobile|email|please|pls|contact|pan|aadhaar|city|state)\b|[;!?\n]|[.](?:\s+[A-Z][a-z]+\s|$)|$)/giu,
  Card:/(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/g,
  Email:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[\w-]{1,64}(?:\.[\w-]{1,63})+/gi,
  UPI:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[a-z][\w-]{1,50}/gi,
@@ -23,6 +23,7 @@ const patterns={
  Name:/(?:\b[Mm]y name is|\b[Mm]era naam|\bI am|नाम है|\b[Nn]ame:)[ \t]+([A-Z][a-z]{1,32}(?:[ \t]+[A-Z][a-z]{1,32}){0,2})\b/g
 }
 const extra = [
+ ['Name', /\[(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: *(?:am|pm))?\] {0,8}((?!(?:agent|bot|customer|support|system|user|assistant|operator) *:)[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}(?: +[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}){0,3})(?= *:)/giu],
  ['ABHA', /\babha(?: +(?:number|no\.?|id))?[ :=#-]{0,8}(\d{14})\b/gi],
  ['Aadhaar', /(?<![\w*])(?:[xX*\u2022]{4}[ -]?){2}\d{4}\b/g],
  ['PostalCode', /\b(?:pin|pincode|postal code)[ :=-]{1,8}([1-9]\d{5})\b/gi],
@@ -94,6 +95,9 @@ function redact(input,options={}){
    if(r===patterns.Secret&&/^pin +code\b/i.test(m[0])&&
       /^pin +code\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}[1-9]\d{5}\b/i.test(text.slice(m.index))&&
       /\b(?:postal +|(?:address|deliver to|ship to)\b[^;!?,]{1,100},[^;!?]{2,110})$/i.test(text.slice(Math.max(0,m.index-240),m.index)))continue
+   // Keep explicit dated business references usable. A deny policy still wins.
+   if(k==='Aadhaar'&&!deny.has(k)&&/^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-\d{4}$/.test(m[0])&&
+      /\b(?:order|claim|reference|ticket|employee|invoice)(?: +(?:reference|number|no\.?|id))?[ :#-]{1,6}(?:ord|inv|tck|ref|emp|clm)-$/i.test(text.slice(Math.max(0,m.index-48),m.index)))continue
    if(k==='Card'&&!checkCard(m[0]))continue
    if(r===patterns.Secret && /^[.?!:]+$/.test(m[1]) && !text.slice(m.index+m[0].length).trim())continue
    if(k==='Name'&&/\b(?:branch|company|product|file|domain|project|team)\s+$/i.test(text.slice(Math.max(0,m.index-24),m.index)))continue

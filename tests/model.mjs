@@ -6,7 +6,7 @@ import {randomBytes} from 'node:crypto'
 import {createGateway} from '../proxy/server.mjs'
 import assert from 'node:assert/strict'
 const secret=()=>randomBytes(32).toString('hex')
-const env={C:secret(),P:secret()}
+const env={CLIENT:secret(),PROVIDER:secret()}
 const model='smollm2:135m'
 let calls=0
 const tls=createServer({cert:readFileSync(process.env.NODE_EXTRA_CA_CERTS),key:readFileSync(process.env.TEST_TLS_KEY)},async(req,res)=>{
@@ -28,11 +28,11 @@ async function listen(s){
  await once(s,'listening')
  return '127.0.0.1:'+s.address().port+'/v1/chat/completions'
 }
-const gateway=createGateway({provider:{url:'https://'+await listen(tls),keyEnv:'P',model},clients:[{id:'ci',keyEnv:'C',maxTokens:32}],timeoutMs:90000},{env})
+const gateway=createGateway({provider:{url:'https://'+await listen(tls),keyEnv:'PROVIDER',model},clients:[{id:'ci',keyEnv:'CLIENT',maxTokens:256}],timeoutMs:90000},{env})
 try{
  const url='http://'+await listen(gateway)
  for(const stream of [false,true]){
-  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+env.C},body:JSON.stringify({
+  const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json',Authorization:'Bearer '+env.CLIENT},body:JSON.stringify({
    model,stream,temperature:0,messages:[{role:'user',content:'Say hello to synthetic@example.org.'}]
   }),signal:AbortSignal.timeout(100000)})
   assert.equal(r.status,200)
