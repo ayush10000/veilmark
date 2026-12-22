@@ -81,7 +81,7 @@ test('permissions, UTF-8, body size, model and unsupported fields fail before di
  assert.equal((await post(body(),env.ONE,{'content-type':'text/plain'})).status,415)
  assert.equal((await post(body(),env.ONE,{},'/v1/chat/completions?extra=1')).status,404)
  for(const payload of ['{',Buffer.from([255]),body(''),body('\ud800'),{...body(),model:'other'},
-   {...body(),messages:[user([{type:'text',text:'unsupported'}])]}, {...body(),stream:"yes"},
+   {...body(),messages:[user([{type:'image_url',text:'unsupported'}])]}, {...body(),stream:"yes"},
    {...body(),tools:[]},{...body(),messages:[{...user('x'),name:'hidden'}]},
    {...body(),temperature:5},{...body(),max_completion_tokens:513}
  ])assert.equal((await post(payload)).status,400)
@@ -178,4 +178,24 @@ test('role restrictions, duplicate MIME and blank origin fail before provider ac
  assert.equal((await post(body(),env.ONE,{'content-type':['application/json','text/plain']})).status,415)
  assert.equal(calls.length,0)
  assert.equal((await post(body())).status,200)
+})
+
+test('text parts are inspected together and separately, then flattened without extra fields',async t=>{
+ const {post,calls}=await setup(t)
+ const part=text=>({type:'text',text})
+ const payload=(...p)=>body(p.map(part))
+ assert.equal((await post(payload('Contact foo@','example.org'))).status,200)
+ assert.deepEqual(calls[0].data.messages,[user('Contact [EMAIL_1]')])
+ for(const q of [payload('OT','P: 123456'),payload('test','ABCDE1234F'),payload('A','BCDE1234F')])
+  assert.equal((await post(q)).status,403)
+ for(const q of [body([]),body([part('valid'),{type:'image_url',image_url:{url:'file'}}]),
+   body([{...part('hi'),attachment:'extra'}]),body(Array(65).fill(part('x')))])
+  assert.equal((await post(q)).status,400)
+ assert.equal(calls.length,1)
+})
+test('withhold token-limited replies that may end mid-identifier',async t=>{
+ const {post}=await setup(t,()=>Response.json({choices:[{message:{role:'assistant',content:'Partial: foo@'},finish_reason:'length'}]}))
+ const r=await post(body())
+ assert.equal(r.status,502)
+ assert.doesNotMatch(JSON.stringify(r),/Partial|foo@/)
 })

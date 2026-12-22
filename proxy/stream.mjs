@@ -24,7 +24,7 @@ export function parseStream(bytes){
    fragments.push(delta.content)
   }
   if(finish_reason!=null){
-   if(!['stop','length'].includes(finish_reason))throw Error()
+   if(finish_reason!=='stop')throw Error()
    finish=finish_reason
   }
  }

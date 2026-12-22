@@ -13,7 +13,7 @@ test('parse complete messages with UTF-8 and arbitrary token boundaries',()=>{
 test('reject incomplete, mixed, malformed and tool-call streams',()=>{
  for(const s of [event({content:'ok'}),event({content:'ok'})+'data: [DONE]',end+end,
   event({tool_calls:[]})+end,event({role:'user'})+end,event({refusal:'x'})+end,
-  'data: {}\n\n'+end,event({content:'x'},'tool_calls')+end]){
+  'data: {}\n\n'+end,event({content:'x'},'tool_calls')+end,event({content:'foo@'},'length')+'data: [DONE]']){
   assert.throws(()=>parseStream(Buffer.from(s)))
  }
 })

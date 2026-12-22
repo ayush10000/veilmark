@@ -6,9 +6,22 @@ import {redact} from '../index.mjs'
 // since a match cannot be safely assigned to either original role.
 function inspect({messages,policy}){
  const counts={},safe=[],labels=new Map()
- for(const {role,content} of messages){
+ for(const {role,content,parts} of messages){
   const result=redact(content,policy)
   if(result.text===null)return {denied:true}
+  // Flatten only text parts. A join can conceal a value previously bounded
+  // by an array edge, so every independent match must still be covered.
+  if(parts?.length>1){
+   let offset=0
+   for(const part of parts){
+    const separate=redact(part,policy)
+    if(separate.text===null||separate.entities.some(hit=>!result.entities.some(span=>
+      span.start<=offset+hit.start&&span.end>=offset+hit.end)))return {denied:true}
+    offset+=part.length
+   }
+   // Reject ambiguous policy terms or secrets introduced by adding whitespace.
+   if(redact(parts.join(' '),policy).text===null)return {denied:true}
+  }
   let from=0,value=''
   for(const {type,start,end} of result.entities){
    counts[type]=(counts[type]||0)+1

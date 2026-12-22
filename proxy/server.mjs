@@ -32,10 +32,20 @@ function validate(body,cfg,client){
  valid(only(body,['model','messages','stream','temperature','max_completion_tokens']))
  valid(body.model===cfg.model&&(!Object.hasOwn(body,'stream')||typeof body.stream==='boolean'))
  valid(Array.isArray(body.messages)&&bounded(body.messages.length,1,32))
- let units=0
+ let units=0,parts=0
  for(const m of body.messages){
-  requireOr(typeof m?.content!=='string'||m.content.length<=50000,413,'request_too_large')
-  valid(only(m,['role','content'])&&client.roles.includes(m.role)&&validText(m.content))
+  valid(only(m,['role','content'])&&client.roles.includes(m.role))
+  if(Array.isArray(m.content)){
+   parts+=m.content.length
+   valid(m.content.length>0&&parts<=64)
+   for(const p of m.content){
+    valid(only(p,['type','text'])&&p.type==='text'&&typeof p.text==='string'&&p.text.length>0)
+   }
+   m.parts=m.content.map(p=>p.text)
+   m.content=m.parts.join('')
+  }
+  requireOr(typeof m.content!=='string'||m.content.length<=50000,413,'request_too_large')
+  valid(validText(m.content))
   units+=m.content.length+1
  }
  requireOr(units<=50000,413,'request_too_large')
@@ -73,7 +83,7 @@ async function complete(send,cfg,body,signal){
   const data=decode(Buffer.concat(chunks))
   if(!Array.isArray(data.choices)||data.choices.length!==1)throw Error()
   const {message,finish_reason}=data.choices[0]
-  if(!['stop','length'].includes(finish_reason)||message?.role!=='assistant'||!validText(message.content)||
+  if(finish_reason!=='stop'||message?.role!=='assistant'||!validText(message.content)||
      message.tool_calls||message.function_call||message.audio||message.refusal)throw Error()
   return {content:message.content,finish_reason}
  }catch{

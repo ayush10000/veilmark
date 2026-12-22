@@ -19,7 +19,7 @@ jobs:
       - run: |
           curl -fsSL --retry 2 --max-time 60 --max-filesize 25000000 'https://huggingface.co/datasets/maskflow-ai/indiapii-bench/resolve/eca9abbc42000198d8ad32c450b3e34a0d4b4171/indiapii-v1.0.jsonl' -o "$RUNNER_TEMP/bench.jsonl"
           echo "93f7058c16909541c3c769e2456baa4f461eb20f75ece7ab8c21b94fc42531b0  $RUNNER_TEMP/bench.jsonl" | sha256sum -c -
-          node tests/external.mjs "$RUNNER_TEMP/bench.jsonl"
+          node tests/external.mjs "$RUNNER_TEMP/bench.jsonl" --pinned
   redis:
     runs-on: ubuntu-latest
     timeout-minutes: 5

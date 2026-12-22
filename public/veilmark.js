@@ -23,6 +23,7 @@ const patterns={
  Name:/(?:\b[Mm]y name is|\b[Mm]era naam|\bI am|नाम है|\b[Nn]ame:)[ \t]+([A-Z][a-z]{1,32}(?:[ \t]+[A-Z][a-z]{1,32}){0,2})\b/g
 }
 const extra = [
+ ['Name', /\b(?:aapka naam|mera nam|naam hai|my name's|full name|account holder|patient name|customer name|dear|regards|sincerely)[ ,:=-]{1,8}(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){0,2})/gu],
  ['Name', /\[(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: *(?:am|pm))?\] {0,8}((?!(?:agent|bot|customer|support|system|user|assistant|operator) *:)[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}(?: +[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}){0,3})(?= *:)/giu],
  ['ABHA', /\babha(?: +(?:number|no\.?|id))?[ :=#-]{0,8}(\d{14})\b/gi],
  ['Aadhaar', /(?<![\w*])(?:[xX*\u2022]{4}[ -]?){2}\d{4}\b/g],
@@ -83,7 +84,7 @@ function redact(input,options={}){
  if(typeof input!=='string'||input.length>50000)throw new TypeError('Expected text up to 50,000 characters.')
  if(!Array.isArray(block)||block.length>types.length||Array.from(block).some(k=>!types.includes(k))||!['tokens','solid'].includes(mode))throw new TypeError('Invalid redaction policy.')
  if(!Array.isArray(terms)||terms.length>30||Array.from(terms).some(t=>typeof t!=='string'||t.length>100||!normalize(t.trim()).text))throw new TypeError('Use up to 30 nonempty terms of 100 characters each.')
- const {text,starts,ends}=normalize(input),hits=[],deny=new Set(['Secret',...block])
+ const {text,starts,ends}=normalize(input),names=new Set(),hits=[],deny=new Set(['Secret',...block])
  function add(k,a,b){
   if(hits.length>=10000)throw new Error('Too many matches. Split this text into smaller parts.')
   hits.push({type:k,start:starts[a],end:ends[b-1],blocked:deny.has(k)})
@@ -110,12 +111,21 @@ function redact(input,options={}){
    if(k==='Name'){
     const a=b-m[1].length
     const next=m[1].search(/ +(?:pan|ifsc|aadhaar|mobile|email|address|gstin|bank|phone|vehicle|passport|please|contact|from|and|with|is|hai|here)\b/i)
-    add(k,a,next<0?b:a+next)
+    const end=next<0?b:a+next
+    if(names.size<32&&end-a>=3&&end-a<=120)names.add(text.slice(a,end))
+    add(k,a,end)
     continue
    }
    if(k==='Aadhaar' && !deny.has(k) && /^91[ .-]{1,3}[6-9]/.test(m[0]))continue
    add(k,b-(m[1]||m[0]).length,b)
   }
+ }
+ // Repeat confirmed spellings within this input only, including later mentions
+ // in a transcript. Bound the number of passes independently of message length.
+ for(const name of names){
+  const literal=name.replace(/[.*+?^$()|[\]\\]/g,'\\$&')
+  const rx=new RegExp('(?<![\\p{L}\\p{M}\\d])'+literal+'(?![\\p{L}\\p{M}\\d])','gu')
+  for(const m of text.matchAll(rx))add('Name',m.index,m.index+name.length)
  }
  for(const term of new Set(terms)){
   const rx=new RegExp(normalize(term.trim()).text.replace(/[.*+?^$()|[\]\\]/g,'\\$&'),'giu')

@@ -39,6 +39,9 @@ test('transcripts, spaced passports and dated order references',()=>{
   '[09:43] [NAME_1]: Hi [10:00] Agent: Hello [10:12] [NAME_1]: Thanks')
  assert.equal(redact('Passport: Z12 34567').text,'Passport: [PASSPORT_1]')
  assert.equal(redact('Address: 15, Lotus Street, Delhi PIN: 110001').decision,'blocked')
+ assert.equal(redact('[12:10] Kavya: Hi. Please ask Kavya to join.').text,
+  '[12:10] [NAME_1]: Hi. Please ask [NAME_1] to join.')
+ assert.equal(redact('Please ask Kavya to join.').decision,'unchanged')
  const reference='Order reference: ORD-20260101-1234'
  assert.equal(redact(reference).decision,'unchanged')
  assert.equal(redact(reference,{block:['Aadhaar']}).decision,'blocked')

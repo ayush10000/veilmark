@@ -5,7 +5,7 @@ import {redact} from '../index.mjs'
 import assert from 'node:assert/strict'
 const bytes=readFileSync(process.argv[2])
 const rows=bytes.toString('utf8').trim().split(/\r?\n/)
-assert.ok(rows.length>=100)
+assert.ok(rows.length>=1)
 const totals={docs:rows.length,blocked:0,partialDocs:0,positive:0,covered:0,hardNeg:0,flagged:0,predicted:0,exact:0}
 const labels=new Map()
 for(const line of rows){
@@ -44,3 +44,14 @@ console.log('Benchmark digest',createHash('sha256').update(bytes).digest('hex'))
 console.log('Benchmark totals',JSON.stringify(totals))
 for(const [kind,v] of labels)console.log('Benchmark group',kind,JSON.stringify(v))
 
+
+if(process.argv.includes('--pinned')){
+ // Regression guard for this synthetic set only. Also cap false alarms,
+ // over-masking and blocks so a blanket mask/deny cannot pass.
+ assert.equal(totals.docs,2000)
+ assert.equal(totals.positive,12065)
+ assert.equal(totals.hardNeg,1403)
+ assert.ok(totals.covered>=11726 && totals.exact>=11200)
+ assert.ok(totals.flagged<=300 && totals.blocked<=286 && totals.partialDocs<=301)
+ assert.ok(totals.predicted<=13500)
+}
