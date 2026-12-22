@@ -99,7 +99,7 @@ For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed j
 
 | Command | Check |
 | --- | --- |
-| `npm test` | Detectors, regressions, generated PAN variants and integration example |
+| `npm test` | Detectors, regressions, 1,200 PAN and 7,000 Unicode identifier variants, gateway and integration checks |
 | `npm run load:gateway` | 1,000 local requests through the gateway and a mock provider |
 | `npm run soak:gateway` | 12,000 local requests over five minutes |
 | `npm run load:smoke` | Three-second local load check |

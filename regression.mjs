@@ -45,3 +45,27 @@ for(let i=0;i<1200;i++){
 console.log('Regression, package entry points, limits and 1,200 generated PAN variants passed')
 
 for (const input of ['account'+' '.repeat(49990),'a'.repeat(49990)+'@a','9 '.repeat(25000)]) assert.ok(redact(input).decision)
+
+// Check type, original offsets and the deny policy independently for each form.
+let checked=0
+for(let i=0;i<1000;i++){
+ const n=String(i+1100),prefix='\u{1F600} '+i+' | ',suffix='!'
+ const variants=[
+  ['Vehicle','UK07PB'+n],['VoterID','ZZZ123'+n],['Passport','P11 '+n+'5'],
+  ['DrivingLicence','UK07-2000-000'+n],['GSTIN','07TESTX'+n+'A1Z5'],
+  ['ABHA','12-'+n+'-5678-1234'],['Aadhaar','XXXX-XXXX-'+n]
+ ]
+ for(const [kind,body] of variants){
+  let value=body.replace(/-/g,['\u2010','-',' '][i%3])
+  value=value.replace(/\d/g,c=>String.fromCodePoint([0x30,0x966,0xff10,0x660][i%4]+Number(c)))
+  const at=1+i%(value.length-1)
+  value=value.slice(0,at)+'\u200b'+value.slice(at)
+  const raw=prefix+value+suffix
+  const r=redact(raw)
+  assert.ok(r.entities.some(e=>e.start===prefix.length&&e.end===prefix.length+value.length&&e.type===kind))
+  assert.equal(r.text,prefix+'['+kind.toUpperCase()+'_1]'+suffix)
+  assert.equal(redact(raw,{block:[kind]}).decision,'blocked')
+  checked++
+ }
+}
+console.log(checked,'generated Unicode identifier variants passed')
