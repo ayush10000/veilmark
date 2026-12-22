@@ -32,7 +32,7 @@
     "proxy/quota.mjs"
   ],
   "scripts": {
-    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs",
+    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs",
     "prepack": "npm test",
     "load": "node load.mjs standard",
     "load:smoke": "node load.mjs smoke",

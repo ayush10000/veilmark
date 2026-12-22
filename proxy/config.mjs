@@ -36,16 +36,18 @@ export function configure(raw,env){
   quota={url:endpoint.href,key,namespace:q.namespace}
  }
  const entries=clients.map(c=>{
-  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens']))
-  const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512}=c
+  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles']))
+  const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512,roles=['user','assistant','system','developer']}=c
   requireValid(typeof id==='string'&&/^[a-z0-9_-]{1,40}$/.test(id)&&!ids.has(id))
   requireValid(bounded(rpm,1,60000)&&bounded(concurrency,1,maxConcurrent)&&bounded(maxTokens,1,8192))
+  requireValid(Array.isArray(roles)&&roles.length>=1&&roles.length<=4&&new Set(roles).size===roles.length&&
+    roles.every(r=>['user','assistant','system','developer'].includes(r)))
   const key=readKey(c.keyEnv)
   requireValid(!seen.has(key)&&key!==id&&id!==providerKey)
   seen.add(key);ids.add(id)
   const policy=structuredClone({block,terms})
   redact('',policy)
-  return {id,hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
+  return {id,roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
  return {quota,workers,timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
   authenticate(header){

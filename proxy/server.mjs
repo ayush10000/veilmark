@@ -12,7 +12,7 @@ const validText=s=>typeof s==='string'&&s.length<=50000&&s.trim().length>0&&
 const jsonMime=s=>/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(s||'')
 const decode=b=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b))
 async function incoming(req){
- requireOr(jsonMime(req.headers['content-type'])&&!req.headers['content-encoding'],415,'expected_json')
+ requireOr(req.headersDistinct['content-type']?.length===1&&jsonMime(req.headers['content-type'])&&!Object.hasOwn(req.headers,'content-encoding'),415,'expected_json')
  const len=Number(req.headers['content-length'])
  requireOr(!Number.isFinite(len)||len<=131072,413,'request_too_large')
  const chunks=[]
@@ -35,7 +35,7 @@ function validate(body,cfg,client){
  let units=0
  for(const m of body.messages){
   requireOr(typeof m?.content!=='string'||m.content.length<=50000,413,'request_too_large')
-  valid(only(m,['role','content'])&&['system','developer','user','assistant'].includes(m.role)&&validText(m.content))
+  valid(only(m,['role','content'])&&client.roles.includes(m.role)&&validText(m.content))
   units+=m.content.length+1
  }
  requireOr(units<=50000,413,'request_too_large')
@@ -106,7 +106,7 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    requireOr(!closing,503,'closing')
    if(req.method==='GET'&&req.url==='/healthz')return respond(200,{status:'up'})
    requireOr(req.method==='POST'&&req.url==='/v1/chat/completions',404,'unknown_route')
-   requireOr(req.headersDistinct.authorization?.length===1&&!req.headers.origin,401,'unauthorized')
+   requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin'),401,'unauthorized')
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
    event.client=client.id

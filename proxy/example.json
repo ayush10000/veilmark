@@ -8,6 +8,7 @@
     {
       "id": "support",
       "keyEnv": "VEILMARK_SUPPORT_KEY",
+      "roles": ["user", "assistant"],
       "rpm": 60,
       "concurrency": 2,
       "maxTokens": 512,

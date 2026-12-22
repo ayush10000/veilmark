@@ -49,6 +49,8 @@ test('startup refuses unsafe settings and repeated credentials',()=>{
   {...cfg,clients:[cfg.clients[0],cfg.clients[0]]},
   {...cfg,clients:[{...cfg.clients[0],keyEnv:'PROVIDER'}]},
   {...cfg,clients:[{...cfg.clients[0],block:['invalid']}]},
+  {...cfg,clients:[{...cfg.clients[0],roles:['other']}]},
+  {...cfg,clients:[{...cfg.clients[0],roles:[]}]},
   {...cfg,workers:0},{...cfg,extra:true}
  ])assert.throws(()=>createGateway(c,{env}))
 })
@@ -164,4 +166,16 @@ test('quota service sees only aliases and lease metadata, no model data',async t
  assert.equal(calls.length,1)
  assert.deepEqual(commands.map(c=>c[0]),['EVAL','EVAL','ZREM','EVAL'])
  assert.doesNotMatch(JSON.stringify(commands),/sensitive fixture/)
+})
+
+test('role restrictions, duplicate MIME and blank origin fail before provider access',async t=>{
+ const settings={...cfg,clients:[{...cfg.clients[0],roles:['user']}]}
+ const {post,calls}=await setup(t,undefined,settings)
+ for(const role of ['system','developer','assistant']){
+  assert.equal((await post({...body(),messages:[{role,content:'Hello'}]})).status,400)
+ }
+ assert.equal((await post(body(),env.ONE,{origin:''})).status,401)
+ assert.equal((await post(body(),env.ONE,{'content-type':['application/json','text/plain']})).status,415)
+ assert.equal(calls.length,0)
+ assert.equal((await post(body())).status,200)
 })

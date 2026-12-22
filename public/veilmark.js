@@ -4,6 +4,14 @@
 'use strict'
 const patterns={
  Secret:/\b(?:otp|pin|password|passcode|cvv)\b\s{0,12}(?:(?:is|hai)\b\s{0,12})?[:=-]?\s{0,12}([^\s,;]+)/gi,
+ GSTIN:/\b\d{2}[a-z]{5}\d{4}[a-z][a-z0-9]z[a-z0-9]\b/gi,
+ ABHA:/\b\d{2}[ -]\d{4}[ -]\d{4}[ -]\d{4}\b/g,
+ DrivingLicence:/\b[a-z]{2}[ -]?\d{2}[ -]?(?:19|20)\d{2}[ -]?\d{7}\b/gi,
+ Vehicle:/\b(?:[a-z]{2}[ -]?\d{1,2}[ -]?[a-z]{1,3}[ -]?\d{4}|\d{2}[ -]?bh[ -]?\d{4}[ -]?[a-z]{1,2})\b/gi,
+ VoterID:/\b[a-z]{3}\d{7}\b/gi,
+ Passport:/\b[a-z]\d{7}\b/gi,
+ PostalCode:/\b(?:pin[ -]?code|postal(?:[ -]code)?|zip(?:[ -]code)?)\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}([1-9]\d{5})\b/gi,
+ Address:/\b(?:address|pata|deliver to|ship to|residing at|live at)\s{0,8}(?:(?:is|hai)\s{1,6})?[:=-]?\s{0,8}((?=[^;\n]{0,60}\d)[\p{L}\p{M}\d#][\p{L}\p{M}\d .,/#()'-]{5,219}?)(?=\s+(?:(?:pin|zip|postal)[ -]?code|phone|mobile|email|please|pls|contact|pan|aadhaar|city|state)\b|[;!?\n]|[.](?:\s+[A-Z][a-z]+\s|$)|$)/giu,
  Card:/(?<!\d)\d(?:[ .-]?\d){12,18}(?!\d)/g,
  Email:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[\w-]{1,64}(?:\.[\w-]{1,63})+/gi,
  UPI:/(?<![\w.!#$%&'*+/=?^_~{|}~-])[\w.!#$%&'*+/=?^_~{|}~-]{1,128}[ \t]{0,3}@[ \t]{0,3}[a-z][\w-]{1,50}/gi,
@@ -15,6 +23,10 @@ const patterns={
  Name:/(?:\b[Mm]y name is|\b[Mm]era naam|\bI am|नाम है|\b[Nn]ame:)[ \t]+([A-Z][a-z]{1,32}(?:[ \t]+[A-Z][a-z]{1,32}){0,2})\b/g
 }
 const extra = [
+ ['ABHA', /\babha(?: +(?:number|no\.?|id))?[ :=#-]{0,8}(\d{14})\b/gi],
+ ['Aadhaar', /(?<![\w*])(?:[xX*\u2022]{4}[ -]?){2}\d{4}\b/g],
+ ['PostalCode', /\b(?:pin|pincode|postal code)[ :=-]{1,8}([1-9]\d{5})\b/gi],
+ ['Name', /\b(?:patient|beneficiary|customer|applicant|holder|sender|recipient|employee|insured|member|claimant)(?: +name)? *[:=] *(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){0,3})/giu],
  ['Secret', /\b(?:(?:login|verification|security|sign[ -]?in|authentication|one[ -]?time|2fa|mfa)\s+code|code\s+for\s+(?:login|verification|authentication|sign[ -]?in))\s{0,6}(?:is\s{0,6})?[:=-]?\s{0,6}\d(?:[ -]?\d){3,9}\b/gi],
  ['Email', /[\w.+-]{1,128}\s{0,6}(?:\[at\]|\(at\))\s{0,6}[\w-]{1,63}(?:\s{0,6}(?:\[dot\]|\(dot\)|\.)\s{0,6}[\w-]{1,63})+/gi],
  ['Phone', /\b(?:(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)[ ,.-]{1,3}){9,11}(?:zero|oh|one|two|three|four|five|six|seven|eight|nine)\b/gi],
@@ -77,6 +89,11 @@ function redact(input,options={}){
  }
  for(const [k,r] of [...Object.entries(patterns),...extra]){
   for(const m of text.matchAll(r)){
+   // A six-digit postal field after an address is distinct from an authentication PIN.
+   // Ambiguous standalone PINs still block, including "PIN code" without postal context.
+   if(r===patterns.Secret&&/^pin +code\b/i.test(m[0])&&
+      /^pin +code\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}[1-9]\d{5}\b/i.test(text.slice(m.index))&&
+      /\b(?:postal +|(?:address|deliver to|ship to)\b[^;!?,]{1,100},[^;!?]{2,110})$/i.test(text.slice(Math.max(0,m.index-240),m.index)))continue
    if(k==='Card'&&!checkCard(m[0]))continue
    if(r===patterns.Secret && /^[.?!:]+$/.test(m[1]) && !text.slice(m.index+m[0].length).trim())continue
    if(k==='Name'&&/\b(?:branch|company|product|file|domain|project|team)\s+$/i.test(text.slice(Math.max(0,m.index-24),m.index)))continue
@@ -86,6 +103,12 @@ function redact(input,options={}){
    if(r===patterns.Secret && !/[:=\d]/.test(text) &&
       /^(?:password\s+reset\b|otp\s+(?:delivery|request)\b|pin\s+(?:this|that)\b)/i.test(m[0]))continue
    const b=m.index+m[0].length
+   if(k==='Name'){
+    const a=b-m[1].length
+    const next=m[1].search(/ +(?:pan|ifsc|aadhaar|mobile|email|address|gstin|bank|phone|vehicle|passport|please|contact|from|and|with|is|hai|here)\b/i)
+    add(k,a,next<0?b:a+next)
+    continue
+   }
    if(k==='Aadhaar' && !deny.has(k) && /^91[ .-]{1,3}[6-9]/.test(m[0]))continue
    add(k,b-(m[1]||m[0]).length,b)
   }
