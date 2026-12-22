@@ -33,13 +33,14 @@
     "proxy/quota.mjs"
   ],
   "scripts": {
-    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs",
+    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs",
     "prepack": "npm test",
     "load": "node load.mjs standard",
     "load:smoke": "node load.mjs smoke",
     "load:soak": "node load.mjs soak",
     "load:stress": "node load.mjs overload",
     "load:baseline": "node load.mjs baseline",
+    "evaluate": "node tests/holdout.mjs",
     "proxy": "node proxy/start.mjs",
     "load:gateway": "node tests/gateway-load.mjs",
     "proxy:demo": "node proxy/start.mjs --demo",
