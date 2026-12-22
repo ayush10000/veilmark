@@ -1,0 +1,23 @@
+name: Private gateway container
+on:
+  push:
+    paths: ['Dockerfile', '.dockerignore', '.github/workflows/container.yml', 'proxy/**', 'public/veilmark.js', 'index.mjs', 'examples/check-provider.mjs']
+permissions:
+  contents: read
+jobs:
+  sidecar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test offline without publishing an image or port
+        run: |
+          docker build -t veilmark-check .
+          export VEILMARK_DEMO_KEY="$(openssl rand -hex 32)"
+          export VEILMARK_SUPPORT_KEY="$VEILMARK_DEMO_KEY"
+          docker run -d --name gateway --network none --mount type=bind,src="$PWD/examples",dst=/app/examples,readonly --read-only --cap-drop ALL --security-opt no-new-privileges -e VEILMARK_DEMO_KEY veilmark-check --demo
+          trap 'docker stop gateway >/dev/null' EXIT
+          docker exec gateway node -e "if(process.getuid()===0 || require('fs').existsSync('/app/proxy/example.json'))process.exit(1)"
+          docker exec -e VEILMARK_SUPPORT_KEY -e VEILMARK_TEST_MODEL=veilmark-demo gateway node examples/check-provider.mjs

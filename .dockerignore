@@ -1,0 +1,15 @@
+**
+!LICENSE
+!index.mjs
+!public/
+public/*
+!public/veilmark.js
+!proxy/
+proxy/*
+!proxy/config.mjs
+!proxy/pool.mjs
+!proxy/quota.mjs
+!proxy/scan.mjs
+!proxy/server.mjs
+!proxy/start.mjs
+!proxy/stream.mjs

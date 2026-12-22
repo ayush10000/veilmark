@@ -8,7 +8,7 @@
 
 Veilmark 0.4.0 includes a Node.js gateway for text Chat Completions. It accepts strings and text parts, supports JSON and buffered server-sent events (SSE), and can coordinate per-client quotas using Redis. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
 
-**Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
+**Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. See [container deployment](docs/PROXY.md#package-as-a-private-sidecar) for replicated backends. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
 
 **Use synthetic traffic while evaluating this branch.** The detector still missed names and addresses in 52 unblocked synthetic documents. Replies are released only after inspection, so streaming clients wait for the complete answer. Images, audio, documents and tools are rejected.
 

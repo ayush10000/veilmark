@@ -102,3 +102,15 @@ The shared store does not provide global spend control, user authentication, aut
 ## Verify your approved provider
 
 Run a private gateway using the template, a test account, a model accepting temperature zero, a token cap of at least 256 and a budget for two short calls. In another terminal set `VEILMARK_SUPPORT_KEY` securely to its client key and `VEILMARK_TEST_MODEL` to its configured model. Set `PORT` if different from 8787. Then run `node examples/check-provider.mjs`. The probe contacts only your local gateway and requests one OTP block followed by JSON and buffered SSE using synthetic data. Two requests can incur provider charges. The probe prints no replies. Confirm the provider received two masked prompts through an approved test capture. Success alone cannot prove provider retention, billing or downstream handling.
+
+## Package as a private sidecar
+
+Run `docker build --pull -t veilmark:0.4.0 .` in the checkout. The image runs as the Node user and includes only the runtime, entry files and license. The allowlist in `.dockerignore` excludes your configuration. The container test runs with a read-only filesystem, no external network, dropped capabilities and no published ports. It mounts the probe from the checkout for the test. Nothing is published to a registry.
+
+For a replicated deployment, run one gateway alongside each application in a shared pod network namespace. Your backend calls `http://127.0.0.1:8787/v1/chat/completions` within its pod. Keep the loopback binding. Separate containers on a default bridge have separate loopback interfaces and cannot use this address to reach each other.
+
+1. Mirror and pin a reviewed base image and built image digest. Scan the image, run as a non-root user, set memory and CPU limits and drop Linux capabilities.
+2. Mount protected JSON read-only, set `VEILMARK_CONFIG` to its absolute in-container path and inject credentials through your orchestration platform. Only the gateway should receive model and quota credentials.
+3. Configure identical shared quotas across replicas, restrict outbound destinations to the provider and quota service and protect the application ingress. Account for workloads that share network privileges within a pod.
+4. Use a loopback exec probe for `/healthz`. It checks process liveness only. Gate traffic on separate staging checks for model and quota availability. Drain requests during rollout and allow time for the upstream deadline, output inspection and quota release.
+5. Verify two replicas share the same client budget before scaling further. Simulate a store outage in staging, confirm new calls fail with 503 and test recovery without bypassing the gateway.
