@@ -51,7 +51,7 @@ if(process.argv.includes('--pinned')){
  assert.equal(totals.docs,2000)
  assert.equal(totals.positive,12065)
  assert.equal(totals.hardNeg,1403)
- assert.ok(totals.covered>=11726 && totals.exact>=11200)
- assert.ok(totals.flagged<=300 && totals.blocked<=286 && totals.partialDocs<=301)
+ assert.ok(totals.covered>=11976 && totals.exact>=11477)
+ assert.ok(totals.flagged<=295 && totals.blocked<=286 && totals.partialDocs<=52)
  assert.ok(totals.predicted<=13500)
 }

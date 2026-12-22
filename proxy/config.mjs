@@ -49,6 +49,8 @@ export function configure(raw,env){
   redact('',policy)
   return {id,roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
+ for(const id of ids)requireValid(!seen.has(id))
+ if(quota)requireValid(!seen.has(quota.namespace))
  return {quota,workers,timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
   authenticate(header){
    if(!/^Bearer [!-~]{32,512}$/.test(header))return null

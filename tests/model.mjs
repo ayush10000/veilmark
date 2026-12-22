@@ -3,6 +3,7 @@ import {createServer} from 'node:https'
 import {once} from 'node:events'
 import {readFileSync} from 'node:fs'
 import {randomBytes} from 'node:crypto'
+import {checkProvider} from '../examples/check-provider.mjs'
 import {createGateway} from '../proxy/server.mjs'
 import assert from 'node:assert/strict'
 const secret=()=>randomBytes(32).toString('hex')
@@ -15,7 +16,7 @@ const tls=createServer({cert:readFileSync(process.env.NODE_EXTRA_CA_CERTS),key:r
   for await(const b of req)raw+=b
   calls++
   const payload=JSON.parse(raw)
-  assert.equal(payload.messages[0].content,'Say hello to [EMAIL_1].')
+  assert.ok(['Say hello to [EMAIL_1].','Reply with just OK. Test recipient: [EMAIL_1].'].includes(payload.messages[0].content))
   assert.equal(payload.model,model)
   const upstream=await fetch('http://127.0.0.1:11434/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json'},body:raw,signal:AbortSignal.timeout(85000)})
   res.writeHead(upstream.status,{'content-type':upstream.headers.get('content-type')})
@@ -42,6 +43,8 @@ try{
   else assert.ok(JSON.parse(result).choices[0].message.content)
  }
  assert.equal(calls,2)
+ await checkProvider({key:env.CLIENT,model,port:gateway.address().port})
+ assert.equal(calls,4)
  console.log('Ollama non-streaming and buffered streaming passed')
 }finally{gateway.shutdown();tls.close();tls.closeAllConnections()}
 

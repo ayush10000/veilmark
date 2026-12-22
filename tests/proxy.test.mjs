@@ -51,8 +51,10 @@ test('startup refuses unsafe settings and repeated credentials',()=>{
   {...cfg,clients:[{...cfg.clients[0],block:['invalid']}]},
   {...cfg,clients:[{...cfg.clients[0],roles:['other']}]},
   {...cfg,clients:[{...cfg.clients[0],roles:[]}]},
+  {...cfg,clients:[{...cfg.clients[0],id:'a'.repeat(32)},cfg.clients[1]],sharedQuota:{url:'http://invalid',namespace:'a',keyEnv:'REDIS'}},
   {...cfg,workers:0},{...cfg,extra:true}
  ])assert.throws(()=>createGateway(c,{env}))
+ assert.throws(()=>createGateway({...cfg,clients:[{...cfg.clients[0],id:'a'.repeat(32)},cfg.clients[1]]},{env:{...env,TWO:'a'.repeat(32)}}))
 })
 test('checks history, stable tokens and output, separates keys and drops metadata',async t=>{
  const {post,calls,audit}=await setup(t)
