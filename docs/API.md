@@ -2,6 +2,8 @@
 
 The SDK exports `redact(input, policy?)` and the frozen array `types`. The [declarations](../index.d.ts) define the TypeScript contract.
 
+Use [the Node context entry point](CONTEXT.md) for local ML. It exports `redactHybrid(input, policy?)` and supports the additional `Organization` kind. The main `redact` and the standalone browser script remain rule-based.
+
 ## Policy
 
 | Option | Default | Behaviour |

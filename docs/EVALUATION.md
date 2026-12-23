@@ -1,5 +1,25 @@
 # What the tests establish
 
+## Version 0.6 local model
+
+[Reproducible benchmark run](https://github.com/ayush10000/veilmark/actions/runs/51245661134/job/158292510890) using the pinned 2,000-document synthetic corpus described below. Both versions used strict mode. The corpus was excluded from model training, but it has guided development. These comparisons do not constitute an independent test.
+
+| Metric | Strict rules | Strict rules plus local classifiers |
+| --- | ---: | ---: |
+| Fully covered sensitive spans | 11,976 / 12,065 | 12,038 / 12,065 |
+| Full-span coverage | 99.26% | 99.78% |
+| Exact boundaries, ignoring class | 11,477 | 11,486 |
+| Names fully covered | 1,929 / 2,001 | 1,991 / 2,001 |
+| Addresses fully covered | 1,213 / 1,230 | 1,213 / 1,230 |
+| Allowed documents with one or more misses | 52 | 21 |
+| Blocked documents | 286 | 286 |
+| Lookalike negatives touched | 369 / 1,403 | 369 / 1,403 |
+| Predicted spans | 13,311 | 14,442 |
+
+**Tradeoff.** The new model covered 62 more name spans. Ten names and 17 addresses still lacked full coverage. Predictions increased by 1,131. The labels do not cover every new model category, so unchanged lookalike counts cannot establish unchanged precision. Review excessive masking on your own traffic. A separate [contextual development panel](CONTEXT.md#limits-and-evaluation) found two false alarms in 30 clean messages.
+
+A 30-second Windows Node 22 integration check at 40 requests/s completed 1,200 requests with the local classifiers on. All 960 forwarded mock calls and 240 expected blocks matched expectations. P95 was 19.215 ms from dispatch and 34.047 ms from scheduled start. This short synthetic check excluded actual LLM latency. Repeat on deployment hardware.
+
 ## Version 0.5 validation
 
 The [0.5 benchmark job](https://github.com/ayush10000/veilmark/actions/runs/51101031884/job/157795942302) evaluated both SDK profiles. Each covered 11,976 of 12,065 labelled spans, missed full coverage in 52 unblocked documents and blocked 286 documents. Strict mode flagged 369 of 1,403 lookalike negatives, compared with 295 under the SDK default. The broader policy affects benign business references as well as new sensitive contexts. This dataset does not establish the efficacy of the added secret, medical, minor or instruction rules. Evaluate separate labels using [the holdout scorer](VALIDATION.md#evaluate-a-private-holdout).

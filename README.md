@@ -6,17 +6,33 @@
 
 ## Run the LLM proxy
 
-Veilmark 0.5.0 includes a Node.js gateway for text Chat Completions. It accepts strings and text parts, supports JSON and buffered server-sent events (SSE), and can coordinate per-client quotas using Redis. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
+Veilmark 0.6.0 includes a Node.js gateway for text Chat Completions. It accepts strings and text parts, supports JSON and buffered server-sent events (SSE), and can coordinate per-client quotas using Redis. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
 
 **Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. See [container deployment](docs/PROXY.md#package-as-a-private-sidecar) for replicated backends. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
 
-**Use synthetic traffic while evaluating this branch.** The detector still missed names and addresses in 52 unblocked synthetic documents. Replies are released only after inspection, so streaming clients wait for the complete answer. Images, audio, documents and tools are rejected.
+**Use synthetic traffic while evaluating this branch.** The hybrid detector still missed parts of names or addresses in 21 unblocked synthetic documents. Replies are released only after inspection, so streaming clients wait for the complete answer. Images, audio, documents and tools are rejected.
+
+## Local machine learning
+
+The gateway runs two small [CPU classifiers](docs/CONTEXT.md) alongside strict rules by default. They inspect requests, replies and local inspection calls for names, places, organizations and personal health references. The trained weights ship with Veilmark. No GPU, model server or additional keys are needed. Set `"ml": false` on a client to retain the rule-only behavior. Check false positives before upgrading existing clients.
+
+For a Node application that uses the installed package directly, choose the context entry point. The browser playground and original SDK entry point remain rules-only.
+
+```js
+import {redactHybrid} from 'veilmark/context'
+
+const result = redactHybrid('Yesterday, Rahul Sharma visited Apollo Hospital in Dehradun.', {strict: true})
+if (result.text === null) throw Error('Withheld')
+// Yesterday, [NAME_1] visited [ORGANIZATION_1] in [LOCATION_1].
+```
+
+From a source checkout run `npm run check:context` to reproduce the bundled weights and `npm run evaluate:context` for a local comparison.
 
 ## Validate sensitive workflows
 
 [Read the validation guide](docs/VALIDATION.md) for the strict rules, application grants, credential rotation, audit verification, private holdouts and file preflight. The text studio and gateway now start in strict mode. The SDK opts in with `redact(text, {strict: true})`. Strict mode can withhold additional content and flag more lookalikes. Test both policies against your workload.
 
-- Use `POST /v1/inspect` with a scoped server key to screen retrieval, memory, tool arguments or extracted documents without making a model call.
+- Use `POST /v1/inspect` with a scoped server key to screen retrieval, memory, tool arguments or extracted documents without contacting an LLM provider.
 - Use `python intake/preflight.py file.csv` from the checkout for a local review. The optional OCR, transcription and entity models require separate setup. Native file uploads remain disabled at the chat endpoint.
 - Use `npm run evaluate -- /private/holdout.jsonl` on separately labelled examples. Keep real data out of Git.
 
@@ -59,10 +75,10 @@ This release is **not published on npm**. Build a local package in the cloned re
 npm pack
 ```
 
-Copy `veilmark-0.5.0.tgz` into your application's root and run the following there.
+Copy `veilmark-0.6.0.tgz` into your application's root and run the following there.
 
 ```sh
-npm install ./veilmark-0.5.0.tgz
+npm install ./veilmark-0.6.0.tgz
 ```
 
 Save this example as `demo.mjs` in that application and run `node demo.mjs`.
@@ -119,6 +135,6 @@ For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed j
 
 ## Project status
 
-Version 0.5.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The gateway is a pilot implementation. Deployment and data governance remain the operator’s responsibility.
+Version 0.6.0 is an early release. Start with synthetic fixtures and evaluate it on your own workload before handling live traffic. The gateway is a pilot implementation. Deployment and data governance remain the operator’s responsibility.
 
 Contributions with synthetic examples are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). Licensed under [Apache 2.0](LICENSE).

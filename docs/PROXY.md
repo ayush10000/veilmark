@@ -13,7 +13,7 @@ flowchart TD
     E -->|Blocked| F
 ```
 
-The 0.5 gateway defaults to strict mode. See [the migration notes and authorization controls](VALIDATION.md) before upgrading. The original example config keeps grant enforcement and signed audits off for compatibility.
+The 0.6 gateway enables strict rules and [local context models](CONTEXT.md) for every client by default. Set `ml` to false per client for rule-only scanning. The `strict` switch is independent. See [the migration notes and authorization controls](VALIDATION.md) before upgrading. The original example config keeps grant enforcement and signed audits off for compatibility.
 
 ## Offline trial
 
@@ -107,7 +107,7 @@ Run a private gateway using the template, a test account, a model accepting temp
 
 ## Package as a private sidecar
 
-Run `docker build --pull -t veilmark:0.5.0 .` in the checkout. The image runs as the Node user and includes only the runtime, entry files and license. The allowlist in `.dockerignore` excludes your configuration. The container test runs with a read-only filesystem, no external network, dropped capabilities and no published ports. It mounts the probe from the checkout for the test. Nothing is published to a registry.
+Run `docker build --pull -t veilmark:0.6.0 .` in the checkout. The image runs as the Node user and includes only the runtime, entry files, weights, checksum and license. The allowlist in `.dockerignore` excludes your configuration. The container test runs with a read-only filesystem, no external network, dropped capabilities and no published ports. It mounts the probe from the checkout for the test. Nothing is published to a registry.
 
 For a replicated deployment, run one gateway alongside each application in a shared pod network namespace. Your backend calls `http://127.0.0.1:8787/v1/chat/completions` within its pod. Keep the loopback binding. Separate containers on a default bridge have separate loopback interfaces and cannot use this address to reach each other.
 

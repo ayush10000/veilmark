@@ -1,4 +1,4 @@
-# Validation guide for Veilmark 0.5
+# Validation guide for Veilmark 0.6
 
 **Use synthetic data for evaluation.** A clean result means no configured rule matched. Residual text can still identify people. Keep raw files, production traffic, credentials, prompts and individual evaluation records outside this repository.
 
@@ -9,8 +9,10 @@
 | Playground | Runs strict rules in the current tab | Demonstration only. Users control their own browser |
 | SDK | `redact(text, {strict:true})` | Caller must handle exceptions and stop on `text === null` |
 | Gateway chat | Inspects supplied history, text parts and replies | Strict by default. Each request stands alone |
-| Gateway inspection | Checks one text input locally for a permitted purpose | Never invokes a model or tool |
+| Gateway inspection | Checks one text input locally for a permitted purpose | Uses local detection without contacting an LLM or executing tools |
 | File preflight | Extracts local text and optionally adds trained entity recognition | Review only. Never sends originals to chat |
+
+Gateway chat and local inspection both run [bundled ML classifiers](CONTEXT.md) by default. This can add new blocks and masks, including `Organization`. Disable this layer per client with `"ml": false`. The original browser and SDK rules do not require the model.
 
 ### Strict mode
 
@@ -151,7 +153,7 @@ Keep the labels independent of development and protect the file outside the chec
 {"text":"When will my order ship?","expected":"unchanged","spans":[]}
 ```
 
-Run `node tests/holdout.mjs /private/cases.jsonl`. Exit 1 means the proposed release thresholds were missed or coverage was insufficient. Exit 2 means an invalid or unreadable dataset. This tiny example intentionally fails the minimum sample check. The script prints aggregate counts and types only.
+Run `node tests/holdout.mjs /private/cases.jsonl` with strict ML, then append `--rules-only` to compare with strict rules. The additional label `Organization` is allowed. Exit 1 means the proposed release thresholds were missed or coverage was insufficient. Exit 2 means an invalid or unreadable dataset. This tiny example intentionally fails the minimum sample check. The script prints aggregate counts and types only.
 
 A full-span hit can include extra characters. Typed precision requires the exact type and both boundaries. Blocking an entire document does not give credit for every span. The proposed pilot gate checks at least 100 clean documents, at least 10,000 critical spans including secrets, 99.99% critical coverage, 99.9% full coverage, 99% exact typed precision, no missed required blocks, no unnecessary blocks and no incomplete allowed documents. These are engineering choices. Review thresholds, statistical confidence, language slices, failure severity, document mix and duplicate rates with an independent reviewer.
 
