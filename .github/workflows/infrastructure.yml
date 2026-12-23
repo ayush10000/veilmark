@@ -7,6 +7,7 @@ on:
       - 'compose.yaml'
       - 'integrations/**'
       - 'tests/**'
+      - 'examples/**'
       - 'proxy/**'
       - 'public/veilmark.js'
 permissions:
@@ -33,6 +34,8 @@ jobs:
           npm install --prefix integrations/mcp --ignore-scripts --no-audit --no-fund --no-save @modelcontextprotocol/sdk@1.30.0
           node integrations/mcp/roundtrip.mjs
           npm run load:actions
+      - name: Test the operator CLI over loopback
+        run: node tests/operator-cli.mjs
       - name: Render the library chart inside a sample app
         run: |
           helm lint deploy/veilmark
