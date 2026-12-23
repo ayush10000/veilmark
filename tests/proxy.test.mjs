@@ -284,3 +284,42 @@ test('broken provider connection is withheld and subsequent independent request 
  assert.equal((await post(body())).status,200)
  assert.equal(calls.length,2)
 })
+
+test('ML protects both sides of chat and local inspection with tenant-specific blocks',async t=>{
+ const {post,calls,audit}=await setup(t,()=>reply('She studies at Sunrise Hospital.'),{
+  ...cfg,clients:[{...cfg.clients[0],operations:['chat','rag']},{...cfg.clients[1],block:['Organization']}]
+ })
+ const q=body('Yesterday, Rahul Sharma visited Apollo Hospital in Dehradun.')
+ const result=await post(q)
+ assert.equal(result.status,200)
+ assert.equal(calls[0].data.messages[0].content,'Yesterday, [NAME_1] visited [ORGANIZATION_1] in [LOCATION_1].')
+ assert.equal(result.json.choices[0].message.content,'She studies at [ORGANIZATION_1].')
+ assert.equal((await post(q,env.TWO)).status,403)
+ assert.equal((await post(body('Hello'),env.TWO)).json.error.code,'output_blocked')
+ const local=await post({source:'rag',text:'My colleague Vikram Bedi moved to Dehradun.'},env.ONE,{},'/v1/inspect')
+ assert.equal(local.json.text,'My colleague [NAME_1] moved to [LOCATION_1].')
+ assert.equal((await post(body('Please check his diabetes treatment plan.'))).status,403)
+ assert.equal(calls.length,2)
+ assert.doesNotMatch(JSON.stringify(audit),/Rahul|Apollo|Dehradun|Vikram|diabetes|Sunrise/)
+})
+test('per-client ML opt-out is isolated and retains rule-based denials',async t=>{
+ const {post,calls}=await setup(t,()=>reply('OK'),{...cfg,clients:[{...cfg.clients[0],ml:false},cfg.clients[1]]})
+ const q=body('I spoke with Priya Kapoor yesterday.')
+ await Promise.all([post(q),post(q,env.TWO)])
+ assert.deepEqual(calls.map(c=>c.data.messages[0].content).sort(),
+  ['I spoke with Priya Kapoor yesterday.','I spoke with [NAME_1] yesterday.'].sort())
+ for(const k of [env.ONE,env.TWO])assert.equal((await post(body('OTP 123456'),k)).status,403)
+ assert.equal(calls.length,2)
+ for(const c of [{ml:'no'},{ml:false,block:['Organization']}]){
+  assert.throws(()=>createGateway({...cfg,clients:[{...cfg.clients[0],...c}]},{env}))
+ }
+})
+test('streamed model replies are checked for names that cross SSE frames',async t=>{
+ const frame=(content,finish_reason=null)=>'data: '+JSON.stringify({choices:[{index:0,delta:{content},finish_reason}]})+'\n\n'
+ const {post}=await setup(t,()=>new Response(frame('I spoke with Pri')+frame('ya Kapoor yesterday.','stop')+'data: [DONE]\n\n',
+  {headers:{'content-type':'text/event-stream'}}))
+ const r=await post({...body(),stream:true})
+ assert.equal(r.status,200)
+ assert.match(r.json,/\[NAME_1\]/)
+ assert.doesNotMatch(r.json,/Priya|Kapoor/)
+})

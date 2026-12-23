@@ -1,10 +1,21 @@
 // SPDX-License-Identifier: Apache-2.0
 import {parentPort} from 'node:worker_threads'
-import {redact} from '../index.mjs'
+import {redactHybrid} from './context.mjs'
+import {redact as rules} from '../index.mjs'
 
 // Inspect each field independently. Reject suspicious joins across messages,
 // since a match cannot be safely assigned to either original role.
-function inspect({messages,policy}){
+function inspect({messages,policy,ml}){
+ // A wider ML mask could otherwise hide a cross-turn or part discrepancy.
+ // Preserve the original rule-only decision on every boundary before enrichment.
+ if(!ml)return pass(messages,policy,rules)
+ if(messages.length>1||messages.some(m=>m.parts?.length>1)){
+  const baseline=pass(messages,policy,rules)
+  if(baseline.denied)return baseline
+ }
+ return pass(messages,policy,redactHybrid)
+}
+function pass(messages,policy,redact){
  const counts={},safe=[],labels=new Map()
  let wholeNames=[]
  if(messages.length>1&&policy.strict){

@@ -99,7 +99,7 @@ function normalize(s){
  }
  return {text,starts,ends}
 }
-function redact(input,options={}){
+function redact(input,options={},detect){
  if(!options || typeof options!=='object'||Array.isArray(options)||
     ![null,Object.prototype].includes(Object.getPrototypeOf(options))||
     Reflect.ownKeys(options).some(k=>!['block','terms','mode','strict'].includes(k))){
@@ -108,7 +108,7 @@ function redact(input,options={}){
  const {block=[],terms=[],mode='tokens',strict=false}=options
  if(typeof strict!=='boolean')throw new TypeError('Expected boolean strict policy.')
  if(typeof input!=='string'||input.length>50000)throw new TypeError('Expected text up to 50,000 characters.')
- if(!Array.isArray(block)||block.length>types.length||Array.from(block).some(k=>!types.includes(k))||!['tokens','solid'].includes(mode))throw new TypeError('Invalid redaction policy.')
+ if(!Array.isArray(block)||block.length>types.length+(detect?1:0)||Array.from(block).some(k=>!types.includes(k)&&!(detect&&k==='Organization'))||!['tokens','solid'].includes(mode))throw new TypeError('Invalid redaction policy.')
  if(!Array.isArray(terms)||terms.length>30||Array.from(terms).some(t=>typeof t!=='string'||t.length>100||!normalize(t.trim()).text))throw new TypeError('Use up to 30 nonempty terms of 100 characters each.')
  const {text,starts,ends}=normalize(input),names=new Set(),hits=[],deny=new Set(['Secret',...block,...(strict?protectedKinds:[])])
  function add(k,a,b){
@@ -146,6 +146,16 @@ function redact(input,options={}){
    add(k,b-(m[1]||m[0]).length,b)
   }
  }
+ // Merge trained spans before combining overlaps. A prediction can only
+ // add coverage or a denial, never suppress an existing rule.
+ if(detect){
+  for(const {type,start,end} of detect(text)){
+   if(!['Name','Location','Organization','Medical'].includes(type)||!Number.isInteger(start)||
+      !Number.isInteger(end)||start<0||end<=start||end>text.length)throw Error('Invalid model result')
+   add(type,start,end)
+   if(type==='Name'&&names.size<32&&end-start>=3&&end-start<=120)names.add(text.slice(start,end))
+  }
+ }
  // Repeat confirmed spellings within this input only, including later mentions
  // in a transcript. Bound the number of passes independently of message length.
  for(const name of names){
@@ -173,7 +183,7 @@ function redact(input,options={}){
   const last=spans[spans.length-1]
   if(!last||h.start>=last.end){spans.push(h);continue}
   last.end=Math.max(last.end,h.end)
-  if((h.blocked&&!last.blocked)||(h.blocked===last.blocked&&types.indexOf(h.type)<types.indexOf(last.type)))last.type=h.type
+  if((h.blocked&&!last.blocked)||(h.blocked===last.blocked&&(h.type==='Organization'?types.length:types.indexOf(h.type))<(last.type==='Organization'?types.length:types.indexOf(last.type))))last.type=h.type
   last.blocked ||= h.blocked
  }
  const counts={},maps=new Map(),entities=[]

@@ -3,10 +3,12 @@
 import {createReadStream} from 'node:fs'
 import {createInterface} from 'node:readline'
 import {pathToFileURL} from 'node:url'
-import {redact,types} from '../index.mjs'
+import {redact as rules,types} from '../index.mjs'
+import {redactHybrid} from '../proxy/context.mjs'
 const validate=ok=>{if(!ok)throw Error('invalid record')}
 const ratio=(n,d)=>d?n/d:null
-export async function assess(lines){
+export async function assess(lines,{ml=true}={}){
+ const redact=ml?redactHybrid:rules
  const t={documents:0,positive:0,covered:0,exact:0,predicted:0,critical:0,
   criticalCovered:0,secretMisses:0,secretDocuments:0,blockMisses:0,unnecessaryBlocks:0,
   partialAllowed:0,clean:0,cleanFlagged:0}
@@ -27,7 +29,7 @@ export async function assess(lines){
   let missed=false,previous=0,secret=false
   for(const {start,end,type,critical=false} of spans){
    validate(Number.isInteger(start)&&Number.isInteger(end)&&start>=previous&&end>start&&end<=text.length&&
-    !/[\p{Cs}]/u.test(text.slice(start,end))&&types.includes(type)&&typeof critical==='boolean')
+    !/[\p{Cs}]/u.test(text.slice(start,end))&&(types.includes(type)||type==='Organization')&&typeof critical==='boolean')
    previous=end
    const hit=r.entities.some(e=>e.start<=start&&e.end>=end)
    const exact=r.entities.some(e=>e.start===start&&e.end===end&&e.type===type)
@@ -63,7 +65,7 @@ export async function assess(lines){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
-  const report=await assess(createInterface({input:createReadStream(process.argv[2],{encoding:'utf8'}),crlfDelay:Infinity}))
+  const report=await assess(createInterface({input:createReadStream(process.argv[2],{encoding:'utf8'}),crlfDelay:Infinity}),{ml:!process.argv.includes('--rules-only')})
   console.log(JSON.stringify(report,null,2))
   if(!report.pass)process.exitCode=1
  }catch{console.error('Unable to evaluate private set. Check format and limits.');process.exitCode=2}

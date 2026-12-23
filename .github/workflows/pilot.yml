@@ -2,7 +2,7 @@ name: Pilot verification
 on:
   push:
     branches: [feature/llm-proxy]
-    paths: ['proxy/**','tests/**','public/veilmark.js','.github/workflows/pilot.yml']
+    paths: ['ml/**','proxy/**','tests/**','public/veilmark.js','.github/workflows/pilot.yml']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,8 @@ jobs:
           echo "93f7058c16909541c3c769e2456baa4f461eb20f75ece7ab8c21b94fc42531b0  $RUNNER_TEMP/bench.jsonl" | sha256sum -c -
           node tests/external.mjs "$RUNNER_TEMP/bench.jsonl" --pinned
           node tests/external.mjs "$RUNNER_TEMP/bench.jsonl" --strict | grep "Benchmark totals"
+          node tests/external.mjs "$RUNNER_TEMP/bench.jsonl" --strict --ml
+          node ml/train.mjs --check
   redis:
     runs-on: ubuntu-latest
     timeout-minutes: 5

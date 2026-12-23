@@ -124,6 +124,7 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
    event.client=client.id
+   event.ml=client.ml
    const now=performance.now()
    if(!client.start||now-client.start>=60000){client.start=now;client.used=0}
    if(client.used>=client.rpm||client.active>=client.concurrency){
@@ -150,7 +151,7 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
     lease=attempt
    }
    const scan=async(messages,stage)=>{
-    const result=await pool.inspect({messages,policy:client.policy})
+    const result=await pool.inspect({messages,policy:client.policy,ml:client.ml})
     requireOr(!result.failed,503,'inspection_failed')
     requireOr(!result.denied,403,stage+'_blocked')
     event[stage]=result.counts

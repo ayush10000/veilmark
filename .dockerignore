@@ -8,6 +8,10 @@ public/*
 proxy/*
 !proxy/controls.mjs
 !proxy/config.mjs
+!proxy/context.mjs
+!proxy/features.mjs
+!proxy/context-model.json
+!proxy/context-model.sha256
 !proxy/pool.mjs
 !proxy/quota.mjs
 !proxy/scan.mjs

@@ -1,7 +1,9 @@
 // Evaluator for MaskFlow AI's CC BY 4.0 IndiaPII benchmark, see docs/EVALUATION.md.
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {redact} from '../index.mjs'
+import {redact as rules} from '../index.mjs'
+import {redactHybrid} from '../proxy/context.mjs'
+const redact=process.argv.includes('--ml')?redactHybrid:rules
 import assert from 'node:assert/strict'
 const bytes=readFileSync(process.argv[2])
 const rows=bytes.toString('utf8').trim().split(/\r?\n/)

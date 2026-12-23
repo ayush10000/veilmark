@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 import {createHash,timingSafeEqual} from 'node:crypto'
+import {redactHybrid} from './context.mjs'
 import {redact} from '../index.mjs'
 
 export const only=(obj,allowed)=>obj!==null&&typeof obj==='object'&&!Array.isArray(obj)&&
@@ -46,7 +47,7 @@ export function configure(raw,env){
   quota={url:endpoint.href,key,namespace:q.namespace}
  }
  const entries=clients.map(c=>{
-  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles','operations','maxInputBytes','purposes','grantKeyEnv','regions','nextKeyEnv','disabled','strict']))
+  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles','operations','maxInputBytes','purposes','grantKeyEnv','regions','nextKeyEnv','disabled','strict','ml']))
   const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512,roles=['user','assistant','system','developer']}=c
   requireValid(typeof id==='string'&&/^[a-z0-9_-]{1,40}$/.test(id)&&!ids.has(id))
   requireValid(bounded(rpm,1,60000)&&bounded(concurrency,1,maxConcurrent)&&bounded(maxTokens,1,8192))
@@ -55,10 +56,10 @@ export function configure(raw,env){
   const key=readKey(c.keyEnv)
   requireValid(!seen.has(key)&&key!==id&&id!==providerKey)
   seen.add(key);ids.add(id)
-  const {operations=['chat'],maxInputBytes=131072,disabled=false,strict=true}=c
+  const {operations=['chat'],maxInputBytes=131072,disabled=false,strict=true,ml=true}=c
   requireValid(Array.isArray(operations)&&operations.length>0&&operations.length<=6&&
    operations.every(o=>['chat','document','memory','rag','tool','output'].includes(o)))
-  requireValid(bounded(maxInputBytes,1,131072)&&typeof disabled==='boolean'&&typeof strict==='boolean')
+  requireValid(bounded(maxInputBytes,1,131072)&&typeof disabled==='boolean'&&typeof strict==='boolean'&&typeof ml==='boolean')
   if(Object.hasOwn(c,'regions'))requireValid(Array.isArray(c.regions)&&c.regions.every(alias)&&
    region!=='unassigned'&&c.regions.includes(region))
   const next=Object.hasOwn(c,'nextKeyEnv')?digest(reserve(c.nextKeyEnv)):null
@@ -66,8 +67,9 @@ export function configure(raw,env){
   if(grantKey)requireValid(Array.isArray(c.purposes)&&c.purposes.length>0&&c.purposes.length<=32&&c.purposes.every(alias))
   else requireValid(!Object.hasOwn(c,'purposes'))
   const policy=structuredClone({block,terms,strict})
-  redact('',policy)
-  return {id,next,grantKey,disabled,maxInputBytes,operations:[...operations],purposes:[...(c.purposes||[])],usedGrants:new Map(),roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
+  const validatePolicy=ml?redactHybrid:redact
+  validatePolicy('',policy)
+  return {id,ml,next,grantKey,disabled,maxInputBytes,operations:[...operations],purposes:[...(c.purposes||[])],usedGrants:new Map(),roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
  for(const id of [...ids,region,provider.model,...entries.flatMap(c=>c.purposes)])requireValid(!seen.has(id))
  if(quota)requireValid(!seen.has(quota.namespace))
