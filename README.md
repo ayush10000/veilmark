@@ -2,7 +2,7 @@
 
 **Inspect text before sending it to an LLM and check the reply before returning it to your user.** Veilmark 0.6.0 is an Apache-2.0 JavaScript SDK and a self-hosted Node.js gateway. Its local detection runs on CPU without a separate model server.
 
-[Quick start](#quick-start) | [Gateway](docs/PROXY.md) | [SDK](docs/API.md) | [Local ML](docs/CONTEXT.md) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md) | [India DPDP](docs/DPDP.md)
+[Quick start](#quick-start) | [Gateway](docs/PROXY.md) | [Infrastructure](docs/INFRASTRUCTURE.md) | [SDK](docs/API.md) | [Local ML](docs/CONTEXT.md) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md) | [India DPDP](docs/DPDP.md)
 
 ## Quick start
 
@@ -32,6 +32,12 @@ OTP withheld before dispatch (HTTP 403).
 | Host the frontend | [Deploy the static playground](docs/INTEGRATION.md#host-the-playground) from `public/`. Run the gateway separately |
 
 **Pilot status.** Use synthetic data first. In the [2,000-document benchmark](docs/EVALUATION.md), 21 unblocked documents still contained incompletely masked details. Review your own workload before enabling sensitive traffic.
+
+## Connect an existing application
+
+[Deployment and integration guide](docs/INFRASTRUCTURE.md) covers the Python client, native Claude and Gemini text adapters, an offline Compose demo, a Helm sidecar and policy changes without restart. Run `npm run check:config` with your gateway environment before starting the server.
+
+To see what would be masked or blocked without calling a model, give a dedicated client the `evaluate` operation and send Chat Completions payloads to `POST /v1/evaluate`. The gateway returns a decision and counts only. An evaluation result is never permission to forward raw text.
 
 ## Try a personalized assistant
 

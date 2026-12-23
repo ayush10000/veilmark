@@ -1,5 +1,9 @@
 # What the tests establish
 
+## Infrastructure branch regression check
+
+The [strict hybrid run](https://github.com/ayush10000/veilmark/actions/runs/51295680300/job/158457685553) reproduced 12,038 covered spans and 11,486 exact boundaries on 2,000 synthetic documents. It still allowed 21 documents with incomplete masks. The new contact rules add targeted examples without improving the aggregate numbers on this corpus. Exercise international phones, Unicode mailbox names, address labels and ordinary lookalikes on separate holdouts before adoption.
+
 ## Version 0.6 local model
 
 [Reproducible benchmark run](https://github.com/ayush10000/veilmark/actions/runs/51245661134/job/158292510890) using the pinned 2,000-document synthetic corpus described below. Both versions used strict mode. The corpus was excluded from model training, but it has guided development. These comparisons do not constitute an independent test.

@@ -55,10 +55,10 @@ Expected output is `Local mock received: Email [EMAIL_1] about my refund.` The m
 ## Connect an approved provider
 
 1. Copy [the template](../proxy/example.json) outside the public directory to a protected configuration path. Set VEILMARK_CONFIG to the path. JSON fields are case sensitive.
-2. Set the exact HTTPS URL ending in /chat/completions and one supported model. The template is illustrative. Confirm model access, cost, data use and retention before enabling it. The provider must accept max_completion_tokens and the selected JSON or SSE response mode. Redirects are rejected. Protect configuration writes and restrict outbound destinations at the network layer.
+2. For Claude or Gemini use [the native adapter settings](INFRASTRUCTURE.md#select-a-provider). For the default OpenAI-compatible adapter set the exact HTTPS URL ending in /chat/completions and one supported model. The template is illustrative. Confirm model access, cost, data use and retention before enabling it. The provider must accept max_completion_tokens and the selected JSON or SSE response mode. Redirects are rejected. Protect configuration writes and restrict outbound destinations at the network layer.
 3. Inject VEILMARK_PROVIDER_KEY and VEILMARK_SUPPORT_KEY through your deployment secret manager. Use distinct high-entropy values, 32–512 printable non-space ASCII characters. Configuration contains variable names, not their values. Custom terms can themselves be sensitive.
 4. Run `npm run proxy`. The service listens only on 127.0.0.1, port 8787 unless PORT is set. Place the caller or a TLS reverse proxy in the same network namespace. Keep this service private. The Vercel playground is a separate static website. It does not run the server.
-5. Send synthetic traffic first. GET /healthz indicates process liveness only. Rotate keys by updating the environment and restarting the service.
+5. Send synthetic traffic first. GET /healthz indicates process liveness only. GET /readyz checks a synthetic local inspection. See [dry runs and policy reloads](INFRASTRUCTURE.md). Rotate keys by updating the environment and restarting the service.
 
 ### Start the configured server
 
