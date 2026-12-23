@@ -2,7 +2,7 @@
 
 **Inspect text before sending it to an LLM and check the reply before returning it to your user.** Veilmark 0.6.0 is an Apache-2.0 JavaScript SDK and a self-hosted Node.js gateway. Its local detection runs on CPU without a separate model server.
 
-[Quick start](#quick-start) | [Gateway](docs/PROXY.md) | [SDK](docs/API.md) | [Local ML](docs/CONTEXT.md) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md)
+[Quick start](#quick-start) | [Gateway](docs/PROXY.md) | [SDK](docs/API.md) | [Local ML](docs/CONTEXT.md) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md) | [India DPDP](docs/DPDP.md)
 
 ## Quick start
 
@@ -45,7 +45,13 @@ Veilmark gives developers a local check before the message reaches a model, log,
 | Masked | My refund is late. UPI [UPI_1]. Call [PHONE_1]. |
 | Blocked | A detected OTP returns `text: null`. The caller must stop delivery. |
 
-Veilmark does not automatically intercept traffic. It can miss personal data or flag ordinary text. It cannot establish consent, verify identity, erase records across services or certify compliance with India's DPDP Act.
+## How Veilmark helps with India's DPDP Act
+
+India's **Digital Personal Data Protection Act, 2023** requires reasonable security safeguards under section 8(5). **Rule 6(1)(a) of the final DPDP Rules, 2025** explicitly lists masking as one option. Both provisions are scheduled to take effect in May 2027 under the phased rollout.
+
+For the refund ticket above, the model can classify the issue without seeing the customer's phone number or UPI handle. Veilmark can mask detected identifiers before dispatch and withhold a request containing a detected OTP. Only traffic you route through it is checked. Masked text can still identify someone.
+
+[Read the India DPDP guide](docs/DPDP.md) for the rollout timeline, a local demo and a checklist covering consent, children, provider contracts, retention and breach reporting. Veilmark can miss data or flag ordinary text. It cannot certify compliance.
 
 ## Run the LLM proxy
 
