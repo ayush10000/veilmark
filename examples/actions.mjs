@@ -21,7 +21,7 @@ export const settings={
   ]}}]
 }
 export async function actionDemo(options={},config=settings){
- const env=options.env??Object.fromEntries(['STORE','MODEL','GRANT','APPROVAL','VAULT','CLIENT','AUDIT'].map(k=>[k,randomBytes(32).toString('hex')]))
+ const env=options.env??Object.fromEntries(['OPERATOR','OPS_SIGN','STORE','MODEL','GRANT','APPROVAL','VAULT','CLIENT','AUDIT'].map(k=>[k,randomBytes(32).toString('hex')]))
  const identity={subject:randomUUID(),session:randomUUID(),role:'customer'}
  const sent=[],executions=[],events=[]
  const server=createGateway(config,{env,audit:event=>events.push(event),
@@ -44,11 +44,11 @@ export async function actionDemo(options={},config=settings){
  server.listen(socketPath)
  await once(server,'listening')
  const call=(operation,input,opts={})=>new Promise((resolve,reject)=>{
-  const body=JSON.stringify({...identity,...input})
+  const body=JSON.stringify(operation==='governance'?input:{...identity,...input})
   const grant=opts.grant??issueGrant({body,operation,purpose:opts.purpose??'billing',approved:true,
-   key:opts.key??env[operation==='decide'?'APPROVAL':'GRANT'],client:'support',model:'demo',region:'in'})
-  const req=request({socketPath,agent:false,path:'/v1/actions/'+operation,method:'POST',
-   headers:{authorization:'Bearer '+env.CLIENT,'content-type':'application/json','x-veilmark-grant':grant}
+   key:opts.key??env[operation==='decide'?'APPROVAL':'GRANT'],client:opts.client??'support',model:'demo',region:'in'})
+  const req=request({socketPath,agent:false,path:operation==='governance'?'/v1/governance':'/v1/actions/'+operation,method:'POST',
+   headers:{authorization:'Bearer '+(opts.serviceKey??env.CLIENT),'content-type':'application/json','x-veilmark-grant':grant}
   },res=>{
    let raw=''
    res.on('data',b=>raw+=b)

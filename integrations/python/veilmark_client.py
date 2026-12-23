@@ -80,3 +80,30 @@ class Veilmark:
         if result.get("decision") not in ("masked", "unchanged") or not isinstance(result.get("text"), str):
             raise GatewayError(502, "unexpected_response")
         return result["text"]
+
+    def propose(self, *, subject, session, role, text, tools, amount_minor=None,
+                currency=None, disclose_name=None):
+        """Trusted backend only. Review may include original recipient data."""
+        if self._grant is None:
+            raise ValueError("A proposal signer is required")
+        data = dict(subject=subject, session=session, role=role, text=text, tools=tools)
+        if amount_minor is not None or currency is not None:
+            data.update(amountMinor=amount_minor, currency=currency)
+        if disclose_name is not None:
+            data["discloseName"] = disclose_name
+        result = self._post("actions/propose", data, "propose")
+        if (result.get("status") != "approval_required" or not isinstance(result.get("id"), str)
+                or not isinstance(result.get("review"), dict) or not isinstance(result.get("expiresAt"), int)):
+            raise GatewayError(502, "unexpected_response")
+        return result
+
+    def decide(self, *, subject, session, role, proposal_id, decision):
+        """Call only after the authenticated user has reviewed the exact proposal."""
+        if self._grant is None or decision not in ("approve", "reject"):
+            raise ValueError("An explicit decision and approval signer are required")
+        result = self._post("actions/decide", dict(subject=subject, session=session, role=role,
+                            id=proposal_id, decision=decision), "decide")
+        status = result.get("status")
+        if status not in ("completed", "pending", "declined", "not_found", "rejected"):
+            raise GatewayError(502, "unexpected_response")
+        return status

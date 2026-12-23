@@ -160,3 +160,22 @@ test('action configuration requires signing, independent keys and strict detecti
   assert.throws(()=>createGateway(cfg,{env}))
  }
 })
+
+test('dedicated operator pauses actions and stale commands fail closed',async t=>{
+ const cfg=structuredClone(settings)
+ cfg.clients.push({id:'operator',keyEnv:'OPERATOR',operations:['governance'],grantKeyEnv:'OPS_SIGN',purposes:['operations']})
+ const {call,env,propose,decide}=await setup(t,{},cfg)
+ const command=body=>call('governance',body,{client:'operator',serviceKey:env.OPERATOR,key:env.OPS_SIGN,purpose:'operations'})
+ assert.equal((await call('governance',{command:'status'})).status,403)
+ const {data}=await propose()
+ const {revision,instance,pending}= (await command({command:'status'})).data
+ assert.equal(pending,1)
+ const paused=await command({command:'pause',revision,instance})
+ assert.equal(paused.data.paused,true)
+ assert.equal(paused.data.pending,0)
+ assert.equal((await command({command:'resume',revision,instance})).status,409)
+ assert.equal((await propose()).status,403)
+ assert.equal((await command({command:'resume',revision:paused.data.revision,instance})).data.paused,false)
+ assert.equal((await decide(data.id)).status,403)
+ assert.equal((await propose()).status,200)
+})

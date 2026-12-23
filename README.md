@@ -1,6 +1,8 @@
 # Veilmark
 
-Veilmark is a JavaScript SDK and a self-hosted Node.js gateway for masking personal details in text. It can also block a request or reply when it detects a secret or another category your policy disallows.
+**Veilmark is an open-source privacy and authorization gateway for AI applications.** It inspects text sent to models, checks replies and lets a backend put selected tool calls behind signed permissions and explicit approval.
+
+[Action guide](docs/ACTIONS.md) · [Gateway setup](docs/PROXY.md) · [SDK](docs/API.md) · [OpenAPI](docs/openapi.yaml) · [Evaluation](docs/EVALUATION.md) · [Security](SECURITY.md)
 
 A support team might use it to classify refund tickets. The model needs to know that a refund is late. It usually has no use for the customer's phone number or UPI ID.
 
@@ -16,7 +18,7 @@ Only text your application sends through Veilmark is checked. Detection can miss
 With Git and Node.js 20 or newer, run the offline demo. It uses a temporary gateway and a mock provider. No package installation or provider key is required.
 
 ```sh
-git clone https://github.com/ayush10000/veilmark.git
+git clone --branch feature/agent-authorization https://github.com/ayush10000/veilmark.git
 cd veilmark
 npm run demo
 ```
@@ -31,6 +33,16 @@ OTP withheld before dispatch (HTTP 403).
 
 To try your own synthetic examples in a browser, open [public/index.html](public/index.html) from the downloaded repository. The playground uses local rules. It runs independently of the gateway.
 
+## Try an action with human approval
+
+```sh
+npm run demo:actions -- --interactive
+```
+
+A synthetic provider sees `[UPI_1]` and `[EMAIL_1]`. It proposes a refund using the UPI reference. Only the private review shows the actual recipient and the amount supplied by the backend. Type `approve` to invoke the mock handler once. Any other answer rejects the proposal. No funds move. The [demo source](examples/actions.mjs) includes the policy, mock planner, review step and duplicate approval check.
+
+To connect your own system, register trusted handlers and an authorization callback in Node. The [action guide](docs/ACTIONS.md) covers role and purpose checks, MCP, the Python client and operator controls. Standard chat cannot execute tools. This branch is a pilot with in-memory approvals and limited detector coverage.
+
 ## Choose an integration
 
 | Task | What to use |
@@ -39,6 +51,7 @@ To try your own synthetic examples in a browser, open [public/index.html](public
 | Screen a prompt and its reply | [Chat gateway](#run-the-llm-proxy) |
 | Check what a policy would do without contacting an LLM | `POST /v1/evaluate` |
 | Inspect extracted text before storing it in a search index or chat memory | `POST /v1/inspect` with the corresponding [source permission](docs/VALIDATION.md#scoped-local-inspection) |
+| Require review before a tool runs | [Propose and decide](docs/ACTIONS.md) using separate signers |
 | Look up the signed-in customer's payment status | [Private assistant example](#when-the-request-needs-an-account) with a backend read adapter |
 | Extract text from files, images or audio | [Separate offline intake tools](docs/VALIDATION.md#local-files-and-models) |
 

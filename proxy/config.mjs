@@ -66,7 +66,7 @@ export function configure(raw,env){
   seen.add(key);ids.add(id)
   const {operations=['chat'],maxInputBytes=131072,disabled=false,strict=true,ml=true}=c
   requireValid(Array.isArray(operations)&&operations.length>0&&operations.length<=10&&
-   operations.every(o=>['chat','document','memory','rag','tool','output','assistant','evaluate','propose','decide'].includes(o)))
+   operations.every(o=>['chat','document','memory','rag','tool','output','assistant','evaluate','propose','decide','governance'].includes(o)))
   requireValid(bounded(maxInputBytes,1,131072)&&typeof disabled==='boolean'&&typeof strict==='boolean'&&typeof ml==='boolean')
   if(Object.hasOwn(c,'regions'))requireValid(Array.isArray(c.regions)&&c.regions.every(alias)&&
    region!=='unassigned'&&c.regions.includes(region))
@@ -74,6 +74,9 @@ export function configure(raw,env){
   const grantKey=Object.hasOwn(c,'grantKeyEnv')?reserve(c.grantKeyEnv):null
   if(grantKey)requireValid(Array.isArray(c.purposes)&&c.purposes.length>0&&c.purposes.length<=32&&c.purposes.every(alias))
   else requireValid(!Object.hasOwn(c,'purposes'))
+  if(operations.includes('governance')){
+   requireValid(operations.length===1&&grantKey&&auditKey&&c.purposes.length===1&&c.purposes[0]==='operations')
+  }
   const actionsEnabled=operations.includes('propose')
   requireValid(actionsEnabled===operations.includes('decide')&&actionsEnabled===Object.hasOwn(c,'actions'))
   if(actionsEnabled)requireValid(auditKey&&grantKey&&strict&&ml&&roles.includes('user'))

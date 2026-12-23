@@ -6,6 +6,12 @@ Each SDK call checks one complete plain-text string. The gateway checks each rol
 
 There is no guarantee of detection. Review output before sharing. Attachments, split streams, encoded input, indirect identifiers, free-form names, arbitrary secrets and unlabelled numbers are outside the coverage guarantee. No compliance certification is implied.
 
+## Optional tool authorization
+
+Keep the operator, approval and application signing keys separate and restrict each to its trusted backend. Verify identity, ownership and purpose against authoritative application data before approving or executing. Treat review details as sensitive. Keep them out of analytics, logs and model prompts. Tool credentials belong only in the executor. Block alternate paths around it.
+
+Pending proposals are local to one process. Route decisions to that instance and pause each replica separately. A pause cannot undo in-flight work. Enforce durable idempotency at the destination and reconcile unknown results before retrying. See [the action guide](docs/ACTIONS.md).
+
 ## Optional private assistant
 
 Use a dedicated assistant client. The grant issuer is a trusted authorization boundary. Never expose it as a generic signing service. Read [the session lifecycle and deployment requirements](docs/ASSISTANT.md) before enabling it. Only a verified profile name can be reintroduced in the greeting. Tickets contain sensitive state and have no per-ticket server-side revocation. Enforce session ownership, logout, latest-ticket checks and role changes at the issuer. Do not pass returned greetings or account results back to a model. The payment callback must check current permissions and tenant ownership on every read.

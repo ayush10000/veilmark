@@ -105,6 +105,7 @@ async function complete(send,cfg,body,signal){
 
 export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lookupPayment,tools,plan,authorizeAction,audit=e=>console.log(JSON.stringify(e))}={}){
  const cfg=configure(raw,env)
+ const instance=randomUUID()
  const actions=createActions({tools,plan,authorizeAction})
  const stats=metrics()
  const sign=cfg.auditKey&&chainAudit(cfg.auditKey)
@@ -150,11 +151,12 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
     res.end(stats.render(active,actions.summary()))
     return
    }
+   const governance=req.url==='/v1/governance'
    const action=req.url==='/v1/actions/propose'?'propose':req.url==='/v1/actions/decide'?'decide':null
    const evaluate=req.url==='/v1/evaluate'
    const assistant=req.url==='/v1/assistant'
    const local=req.url==='/v1/inspect'
-   requireOr(req.method==='POST'&&(action||local||assistant||evaluate||req.url==='/v1/chat/completions'),404,'unknown_route')
+   requireOr(req.method==='POST'&&(governance||action||local||assistant||evaluate||req.url==='/v1/chat/completions'),404,'unknown_route')
    requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin'),401,'unauthorized')
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
@@ -176,8 +178,8 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
      (body.action==='last_payment'?!Object.hasOwn(body,'text'):validText(body.text)&&!body.text.includes('[')),400,'unsupported_request')
    }
    if(action==='propose')requireOr(validText(body?.text),400,'unsupported_request')
-   const params=action||local||assistant?{stream:false}:validate(body,cfg,client)
-   const operation=action||(evaluate?'evaluate':assistant?'assistant':local?body.source:'chat')
+   const params=governance||action||local||assistant?{stream:false}:validate(body,cfg,client)
+   const operation=governance?'governance':action||(evaluate?'evaluate':assistant?'assistant':local?body.source:'chat')
    const grant=authorize(client,operation,cfg,req.headersDistinct['x-veilmark-grant'],raw)
    if(grant)event.purpose=grant.purpose
    event.operation=operation
@@ -190,6 +192,16 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
      throw new Failure(429,'shared_limit')
     }
     lease=attempt
+   }
+   if(governance){
+    requireOr(only(body,['command','instance','revision'])&&['status','pause','resume'].includes(body.command),400,'unsupported_request')
+    requireOr(!client.disabled&&grant&&grant.exp>Math.floor(Date.now()/1000),403,'permission_denied')
+    event.command=body.command
+    if(body.command!=='status'){
+     requireOr(body.instance===instance&&body.revision===revision,409,'stale_revision')
+     server.pauseActions(body.command==='pause')
+    }
+    return respond(200,{instance,revision,...actions.summary()})
    }
    if(action){
     if(closing)throw new Failure(503,'closing')

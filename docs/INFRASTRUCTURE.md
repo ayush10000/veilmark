@@ -2,7 +2,7 @@
 
 Use the server in a private network namespace next to the application. The browser playground is separate. Never put provider, gateway or grant keys in a frontend.
 
-The [OpenAPI 3.1 contract](openapi.yaml) describes the four non-streaming JSON operations for backend client generation. Use a request hook that signs the actual serialized bytes for grant-enabled clients. Review generated clients for timeouts, redirects, retries and logging. The contract covers plain strings. The runtime additionally accepts text arrays on chat and evaluation, and enforces UTF-16 and byte budgets.
+The [OpenAPI 3.1 contract](openapi.yaml) describes the seven non-streaming JSON operations for backend client generation. Use a request hook that signs the actual serialized bytes for grant-enabled clients. Review generated clients for timeouts, redirects, retries and logging. The contract covers plain strings. The runtime additionally accepts text arrays on chat and evaluation, and enforces UTF-16 and byte budgets.
 
 ## Start without a provider
 

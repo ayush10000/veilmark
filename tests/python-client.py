@@ -48,3 +48,29 @@ for origin in ("http://public.invalid", "https://user@public.invalid", "https://
     except ValueError:
         pass
 print("Python gateway client passed")
+
+# Test-only signers for separate trusted services. No real users or tools.
+import hashlib
+import hmac
+import json
+import time
+import uuid
+
+
+def sign(operation, raw):
+    nonce = str(uuid.uuid4())
+    expiry = int(time.time()) + 30
+    claims = ["support", operation, "billing", "in", "demo", expiry, nonce]
+    key = os.environ[{"propose": "VM_GRANT", "decide": "VM_APPROVE"}[operation]]
+    msg = json.dumps(claims, separators=(",", ":")).encode() + b"\n" + raw
+    tag = hmac.new(key.encode(), msg, hashlib.sha256).hexdigest()
+    return f"billing.{expiry}.{nonce}.{tag}"
+
+
+actions = Veilmark(url, os.environ["VM_APP"], "demo", grant=sign)
+identity = dict(subject=str(uuid.uuid4()), session=str(uuid.uuid4()), role="customer")
+p = actions.propose(**identity, text="Refund demo@bank.", tools=["prepare_refund"],
+                    amount_minor=25000, currency="INR")
+assert p["review"]["args"] == {"recipient": "demo@bank"}
+assert actions.decide(**identity, proposal_id=p["id"], decision="approve") == "completed"
+print("Python signed action round trip passed")
