@@ -33,6 +33,12 @@ OTP withheld before dispatch (HTTP 403).
 
 **Pilot status.** Use synthetic data first. In the [2,000-document benchmark](docs/EVALUATION.md), 21 unblocked documents still contained incompletely masked details. Review your own workload before enabling sensitive traffic.
 
+## Try a personalized assistant
+
+Run `npm run demo:assistant` for an offline payment-support example. The model gets masked text. A separate authorized read checks the authenticated customer's latest payment and returns a local greeting. The demo uses synthetic data and cannot move money.
+
+The [private assistant guide](docs/ASSISTANT.md) covers encrypted session tickets, stable placeholders, role and purpose permissions, an optional SSO adapter and Prometheus/Grafana monitoring. These features are opt-in and under pilot evaluation. The standard chat route and static playground keep their existing behaviour.
+
 ## Why Veilmark exists
 
 A customer asks why a payment failed. Their message includes a UPI ID and a phone number. Your support team wants an AI model to classify the issue. The model needs the problem description, but it can usually do that job without those identifiers.

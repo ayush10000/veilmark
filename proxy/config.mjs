@@ -9,7 +9,7 @@ export const bounded=(n,lo,hi)=>Number.isSafeInteger(n)&&n>=lo&&n<=hi
 function requireValid(test){if(!test)throw Error('Invalid gateway configuration. Check docs/PROXY.md.')}
 const digest=s=>createHash('sha256').update(s).digest()
 export function configure(raw,env){
- requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent','sharedQuota','auditKeyEnv']))
+ requireValid(only(raw,['provider','clients','workers','timeoutMs','maxConcurrent','sharedQuota','auditKeyEnv','metricsKeyEnv']))
  const {provider,clients,workers=2,timeoutMs=30000,maxConcurrent=16}=raw
  requireValid(bounded(workers,1,8)&&bounded(timeoutMs,100,120000)&&bounded(maxConcurrent,1,128))
  requireValid(only(provider,['url','keyEnv','model','region'])&&typeof provider.model==='string'&&
@@ -35,6 +35,7 @@ export function configure(raw,env){
   return k
  }
  const auditKey=Object.hasOwn(raw,'auditKeyEnv')?reserve(raw.auditKeyEnv):null
+ const metrics=Object.hasOwn(raw,'metricsKeyEnv')?digest(reserve(raw.metricsKeyEnv)):null
  let quota=null
  if(Object.hasOwn(raw,'sharedQuota')){
   const q=raw.sharedQuota
@@ -47,7 +48,7 @@ export function configure(raw,env){
   quota={url:endpoint.href,key,namespace:q.namespace}
  }
  const entries=clients.map(c=>{
-  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles','operations','maxInputBytes','purposes','grantKeyEnv','regions','nextKeyEnv','disabled','strict','ml']))
+  requireValid(only(c,['id','keyEnv','rpm','concurrency','block','terms','maxTokens','roles','operations','maxInputBytes','purposes','grantKeyEnv','regions','nextKeyEnv','disabled','strict','ml','assistant']))
   const {id,rpm=60,concurrency=2,block=[],terms=[],maxTokens=512,roles=['user','assistant','system','developer']}=c
   requireValid(typeof id==='string'&&/^[a-z0-9_-]{1,40}$/.test(id)&&!ids.has(id))
   requireValid(bounded(rpm,1,60000)&&bounded(concurrency,1,maxConcurrent)&&bounded(maxTokens,1,8192))
@@ -57,8 +58,8 @@ export function configure(raw,env){
   requireValid(!seen.has(key)&&key!==id&&id!==providerKey)
   seen.add(key);ids.add(id)
   const {operations=['chat'],maxInputBytes=131072,disabled=false,strict=true,ml=true}=c
-  requireValid(Array.isArray(operations)&&operations.length>0&&operations.length<=6&&
-   operations.every(o=>['chat','document','memory','rag','tool','output'].includes(o)))
+  requireValid(Array.isArray(operations)&&operations.length>0&&operations.length<=7&&
+   operations.every(o=>['chat','document','memory','rag','tool','output','assistant'].includes(o)))
   requireValid(bounded(maxInputBytes,1,131072)&&typeof disabled==='boolean'&&typeof strict==='boolean'&&typeof ml==='boolean')
   if(Object.hasOwn(c,'regions'))requireValid(Array.isArray(c.regions)&&c.regions.every(alias)&&
    region!=='unassigned'&&c.regions.includes(region))
@@ -66,14 +67,31 @@ export function configure(raw,env){
   const grantKey=Object.hasOwn(c,'grantKeyEnv')?reserve(c.grantKeyEnv):null
   if(grantKey)requireValid(Array.isArray(c.purposes)&&c.purposes.length>0&&c.purposes.length<=32&&c.purposes.every(alias))
   else requireValid(!Object.hasOwn(c,'purposes'))
+  const enabled=operations.includes('assistant')
+  requireValid(enabled===Object.hasOwn(c,'assistant'))
+  let assistant=null
+  if(enabled){
+   const a=c.assistant
+   requireValid(grantKey&&strict&&ml&&only(a,['keyEnv','roles','ttl'])&&bounded(a.ttl,30,3600))
+   const key=reserve(a.keyEnv)
+   requireValid(/^[a-f0-9]{64}$/.test(key)&&Array.isArray(a.roles)&&bounded(a.roles.length,1,32))
+   const names=new Set()
+   for(const role of a.roles){
+    requireValid(only(role,['id','purpose','actions','personalize'])&&alias(role.id)&&!names.has(role.id)&&
+     c.purposes.includes(role.purpose)&&typeof role.personalize==='boolean'&&Array.isArray(role.actions)&&
+     bounded(role.actions.length,1,2)&&role.actions.every(x=>['chat','last_payment'].includes(x)))
+    names.add(role.id)
+   }
+   assistant={key:Buffer.from(key,'hex'),roles:structuredClone(a.roles),ttl:a.ttl}
+  }
   const policy=structuredClone({block,terms,strict})
   const validatePolicy=ml?redactHybrid:redact
   validatePolicy('',policy)
-  return {id,ml,next,grantKey,disabled,maxInputBytes,operations:[...operations],purposes:[...(c.purposes||[])],usedGrants:new Map(),roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
+  return {id,assistant,ml,next,grantKey,disabled,maxInputBytes,operations:[...operations],purposes:[...(c.purposes||[])],usedGrants:new Map(),roles:[...roles],hash:digest(key),policy,rpm,concurrency,maxTokens,active:0,start:0,used:0}
  })
  for(const id of [...ids,region,provider.model,...entries.flatMap(c=>c.purposes)])requireValid(!seen.has(id))
  if(quota)requireValid(!seen.has(quota.namespace))
- return {quota,workers,region,auditKey,revoke(id){const e=entries.find(e=>e.id===id);if(e)e.disabled=true;return Boolean(e)},timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
+ return {metricsEnabled:Boolean(metrics),canScrape:header=>Boolean(metrics&&/^Bearer [!-~]{32,512}$/.test(header)&&timingSafeEqual(metrics,digest(header.slice(7)))),quota,workers,region,auditKey,revoke(id){const e=entries.find(e=>e.id===id);if(e)e.disabled=true;return Boolean(e)},timeoutMs,maxConcurrent,providerKey,url:url.href,model:provider.model,
   authenticate(header){
    if(!/^Bearer [!-~]{32,512}$/.test(header))return null
    const hash=digest(header.slice(7))

@@ -16,5 +16,7 @@ proxy/*
 !proxy/quota.mjs
 !proxy/scan.mjs
 !proxy/server.mjs
+!proxy/session.mjs
+!proxy/metrics.mjs
 !proxy/start.mjs
 !proxy/stream.mjs

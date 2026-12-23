@@ -5,7 +5,7 @@ import {redact as rules} from '../index.mjs'
 
 // Inspect each field independently. Reject suspicious joins across messages,
 // since a match cannot be safely assigned to either original role.
-function inspect({messages,policy,ml}){
+function inspect({messages,policy,ml,bind}){
  // A wider ML mask could otherwise hide a cross-turn or part discrepancy.
  // Preserve the original rule-only decision on every boundary before enrichment.
  if(!ml)return pass(messages,policy,rules)
@@ -13,9 +13,9 @@ function inspect({messages,policy,ml}){
   const baseline=pass(messages,policy,rules)
   if(baseline.denied)return baseline
  }
- return pass(messages,policy,redactHybrid)
+ return pass(messages,policy,redactHybrid,bind)
 }
-function pass(messages,policy,redact){
+function pass(messages,policy,redact,bind){
  const counts={},safe=[],labels=new Map()
  let wholeNames=[]
  if(messages.length>1&&policy.strict){
@@ -81,6 +81,13 @@ function pass(messages,policy,redact){
     boundary+=sep.length
    }
   }
+ }
+ if(bind){
+  const bindings=[]
+  for(const [type,map] of labels)for(const [value,index] of map){
+   bindings.push({type,value,label:'['+type.toUpperCase()+'_'+index+']'})
+  }
+  return {safe,counts,bindings}
  }
  return {safe,counts}
 }

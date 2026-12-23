@@ -1,0 +1,11 @@
+{
+  "name": "veilmark-oidc-adapter",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test adapter.test.mjs"
+  },
+  "dependencies": {
+    "jose": "6.2.10"
+  }
+}

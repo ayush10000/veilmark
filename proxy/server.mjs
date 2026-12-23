@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
+import {openSession,paymentStatus} from './session.mjs'
+import {metrics} from './metrics.mjs'
 import {authorize,chainAudit} from './controls.mjs'
 import {createServer} from 'node:http'
 import {randomUUID} from 'node:crypto'
@@ -94,8 +96,9 @@ async function complete(send,cfg,body,signal){
  }
 }
 
-export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,audit=e=>console.log(JSON.stringify(e))}={}){
+export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lookupPayment,audit=e=>console.log(JSON.stringify(e))}={}){
  const cfg=configure(raw,env)
+ const stats=metrics()
  const sign=cfg.auditKey&&chainAudit(cfg.auditKey)
  const acquire=cfg.quota&&sharedQuota(cfg.quota,quotaSend)
  const pool=createPool(cfg.workers,2500)
@@ -118,8 +121,16 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
   try{
    requireOr(!closing,503,'closing')
    if(req.method==='GET'&&req.url==='/healthz')return respond(200,{status:'up'})
+   if(req.method==='GET'&&req.url==='/metrics'&&cfg.metricsEnabled){
+    requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin')&&
+      cfg.canScrape(req.headers.authorization),401,'unauthorized')
+    res.writeHead(200,{'content-type':'text/plain; version=0.0.4; charset=utf-8','cache-control':'no-store'})
+    res.end(stats.render(active))
+    return
+   }
+   const assistant=req.url==='/v1/assistant'
    const local=req.url==='/v1/inspect'
-   requireOr(req.method==='POST'&&(local||req.url==='/v1/chat/completions'),404,'unknown_route')
+   requireOr(req.method==='POST'&&(local||assistant||req.url==='/v1/chat/completions'),404,'unknown_route')
    requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin'),401,'unauthorized')
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
@@ -135,8 +146,12 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    active++;client.active++;client.used++;admitted=true
    const {body,raw}=await incoming(req,client.maxInputBytes)
    if(local)requireOr(only(body,['source','text'])&&['rag','memory','document','tool','output'].includes(body.source)&&validText(body.text),400,'unsupported_request')
-   const params=local?{stream:false}:validate(body,cfg,client)
-   const operation=local?body.source:'chat'
+   if(assistant){
+    requireOr(only(body,['subject','session','role','action','ticket','personalize','displayName','text'])&&
+     (body.action==='last_payment'?!Object.hasOwn(body,'text'):validText(body.text)&&!body.text.includes('[')),400,'unsupported_request')
+   }
+   const params=local||assistant?{stream:false}:validate(body,cfg,client)
+   const operation=assistant?'assistant':local?body.source:'chat'
    const grant=authorize(client,operation,cfg,req.headersDistinct['x-veilmark-grant'],raw)
    if(grant)event.purpose=grant.purpose
    event.operation=operation
@@ -150,14 +165,38 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
     }
     lease=attempt
    }
-   const scan=async(messages,stage)=>{
-    const result=await pool.inspect({messages,policy:client.policy,ml:client.ml})
+   const session=assistant?openSession(client,grant,cfg,body):null
+   if(session)event.action=body.action
+   const scan=async(messages,stage,bind=false)=>{
+    const result=await pool.inspect({messages,policy:client.policy,ml:client.ml,bind})
     requireOr(!result.failed,503,'inspection_failed')
     requireOr(!result.denied,403,stage+'_blocked')
+    if(bind){
+     result.safe[0].content=session.relabel(result.safe[0].content,result.bindings)
+     requireOr(result.safe[0].content.length<=50000,413,'request_too_large')
+    }
     event[stage]=result.counts
     return result.safe
    }
-   const messages=await scan(local?[{role:'user',content:body.text}]:body.messages,'input')
+   if(session?.displayName){
+    const profile=await scan([{role:'user',content:'My name is '+session.displayName+'.'}],'profile')
+    requireOr(profile[0].content==='My name is [NAME_1].',403,'profile_refused')
+   }
+   if(session&&body.action==='last_payment'){
+    session.check()
+    timer=setTimeout(()=>controller.abort(),cfg.timeoutMs)
+    const status=await paymentStatus(lookupPayment,{client:client.id,subject:body.subject,
+     role:body.role,purpose:grant.purpose},controller.signal)
+    const [reply]=await scan([{role:'assistant',content:status}],'output')
+    return respond(200,session.finish(reply.content))
+   }
+   if(session){
+    requireOr(client.roles.includes('user'),403,'permission_denied')
+    Object.assign(params,{model:cfg.model,max_completion_tokens:client.maxTokens})
+   }
+   const messages=await scan(local||assistant?[{role:'user',content:body.text}]:body.messages,'input',assistant)
+   if(session?.displayName)requireOr(!messages[0].content.toLowerCase().includes(session.displayName.toLowerCase()),403,'input_blocked')
+   session?.check()
    requireOr(!client.disabled&&(!grant||grant.exp>Math.floor(Date.now()/1000)),403,'permission_denied')
    if(local)return respond(200,{text:messages[0].content,counts:event.input,
     decision:Object.keys(event.input).length?'masked':'unchanged'})
@@ -167,6 +206,7 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    clearTimeout(timer)
    const [message]=await scan([{role:'assistant',content:answer.content}],'output')
    requireOr(!client.disabled,403,'permission_denied')
+   if(session)return respond(200,session.finish(message.content))
    respond(200,{id:'chatcmpl-'+id,object:'chat.completion',created:Math.floor(Date.now()/1000),
     model:cfg.model,choices:[{index:0,message,finish_reason:answer.finish_reason}]})
   }catch(err){
@@ -178,7 +218,10 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,au
    if(admitted){client.active--;active--}
    if(lease)try{await lease.release()}catch{event.releaseFailed=true}
    event.durationMs=Math.round(performance.now()-started)
-   try{Promise.resolve(audit(sign?sign(event):event)).catch(()=>{})}catch{/* Never include payloads in diagnostic errors. */}
+   if(req.url!=='/metrics'||event.status){
+    if(req.url!=='/healthz')stats.observe(event)
+    try{Promise.resolve(audit(sign?sign(event):event)).catch(()=>{})}catch{/* Never include payloads in diagnostic errors. */}
+   }
   }
  })
  server.maxConnections=256

@@ -1,6 +1,6 @@
 # Veilmark gateway · pilot guide
 
-A Node 20+ service for a trusted application backend. A user types a message in your app. Your backend checks the user's identity and processing permissions, then calls Veilmark with a **server-side** client key. The proxy enforces local policy before and after a model call. It never restores masked values.
+A Node 20+ service for a trusted application backend. A user types a message in your app. Your backend checks the user's identity and processing permissions, then calls Veilmark with a **server-side** client key. The proxy enforces local policy before and after a model call. The standard chat and inspect routes never restore masked values. The [optional assistant route](ASSISTANT.md) can return a separately authorized greeting and a read-only payment status.
 
 ```mermaid
 flowchart TD
