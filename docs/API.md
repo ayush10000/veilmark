@@ -4,6 +4,24 @@ The SDK exports `redact(input, policy?)` and the frozen array `types`. The [decl
 
 Use [the Node context entry point](CONTEXT.md) for local ML. It exports `redactHybrid(input, policy?)` and supports the additional `Organization` kind. The main `redact` and the standalone browser script remain rule-based.
 
+## Support conversations
+
+The browser and Node detectors share rules for name introductions with initials and surname particles, email sign-offs and numbered street addresses in delivery instructions. The optional Node classifiers can flag additional text. These examples are synthetic regression cases, not a guarantee for unseen formats.
+
+| Input | Expected result |
+| --- | --- |
+| `My name is J. D. Rao.` | `My name is [NAME_1].` |
+| `My name is Ana-Maria de la Cruz.` | `My name is [NAME_1].` |
+| `Thanks, Aarav Mehta` | `Thanks, [NAME_1]` |
+| `Send it to 12 Lake Road, Pune.` | `Send it to [ADDRESS_1].` |
+| `My OTP never arrived` | Unchanged |
+| `My OTP is 123456` | Blocked |
+| `Delivery address PIN code: 560001` | `Delivery address PIN code: [POSTALCODE_1]` |
+| `PIN code: 560001` | Blocked because the purpose is ambiguous |
+| `Tracking number: 123456789012` | `Tracking number: [TRANSACTION_1]` |
+
+Explicit 12-digit order, shipment and tracking references stay masked. An Aadhaar or Transaction block policy can still withhold these references. A bare 12-digit number can still match Aadhaar. Value-free support exceptions match narrow phrases. Other phrasings may still be blocked.
+
 ## Policy
 
 | Option | Default | Behaviour |

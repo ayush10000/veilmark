@@ -22,7 +22,20 @@ const patterns={
  IFSC:/\b[a-z]{4}0[a-z0-9]{6}\b/gi,
  Name:/(?:\b[Mm]y name is|\b[Mm]era naam|\bI am|नाम है|\b[Nn]ame:)[ \t]+([A-Z][a-z]{1,32}(?:[ \t]+[A-Z][a-z]{1,32}){0,2})\b/g
 }
+// The numeric prefix and street suffix distinguish delivery instructions
+// from quantities such as "send it to 12 people".
+const deliveryAddress=/\b(?:send|ship|deliver|mail|courier|forward) +(?:(?:it|this|that|(?:my |the )?(?:order|package|parcel|item)) +)?to +([#]?\d{1,6}[a-z]?(?:[/-]\d{1,5})? +(?:[\p{L}\p{M}\d.'-]{1,32} {1,4}){1,5}(?:road|rd|lane|street|st|avenue|nagar|marg|colony|enclave|apartments|society|park|sector|chowk|block)\b(?:, {0,4}(?!(?:please|call|phone|email|pin|mobile|contact|postal|and)\b)[\p{L}\p{M}'-]{2,32}(?: {1,4}(?!(?:please|call|phone|email|pin|mobile|contact|postal|and)\b)[\p{L}\p{M}'-]{2,32}){0,2}){0,3})/giu
+
+// Require a person cue and a surname. Keep initials, hyphens and name particles.
+const personCue=String.raw`\b(?:[Mm]y name is|[Mm]era naam|[Nn]ame:|[Ff]ull name:|[Tt]his is|[Ii] am|[Rr]egards,?|[Tt]hanks,|[Tt]hank you,|[Cc]ustomer is|[Cc]olleague|[Cc]ontact|[Pp]lease call|[Aa]sk|[Ss]igned by|[Cc]ustomer:|[Aa]pplicant:|[Pp]atient:|[Rr]ecipient:) {1,8}`
+const word=String.raw`\p{Lu}[\p{L}\p{M}'’-]{1,39}`
+const initial=String.raw`\p{Lu}(?:\. {0,4}| {1,4})`
+const particle=String.raw`(?:(?:de|da|dos|del|la|los|las|van|von|der|den|di|al|bin|el) {1,4}){0,2}`
+const surname=String.raw`(?!PAN\b|IFSC\b|UPI\b|OTP\b|PIN\b|ID\b)`+word
+const fullName=new RegExp(personCue+'((?:'+initial+'|'+word+' {1,4}){1,3}'+particle+surname+')(?![\\p{L}\\p{M}])','gu')
+
 const extra = [
+ ['Name',fullName],
  ['Name', /\b(?:aapka naam|mera nam|naam hai|my name's|full name|account holder|patient name|customer name|dear|regards|sincerely)[ ,:=-]{1,8}(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){0,2})/gu],
  ['Name', /\[(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?(?: *(?:am|pm))?\] {0,8}((?!(?:agent|bot|customer|support|system|user|assistant|operator) *:)[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}(?: +[\p{L}\p{M}][\p{L}\p{M}'-]{0,39}){0,3})(?= *:)/giu],
  ['ABHA', /\babha(?: +(?:number|no\.?|id))?[ :=#-]{0,8}(\d{14})\b/gi],
@@ -105,6 +118,16 @@ function normalize(s){
  }
  return {text,starts,ends}
 }
+// Only skip complete, value-free support phrases. Do not discard other
+// matches in the same input or treat an assignment as a support phrase.
+function supportProse(text,index){
+ if(index+160<text.length)return false
+ const phrase=text.slice(index)
+ if(/^otp +(?:(?:has +)?(?:never arrived|expired|not arrived|not been received)|was (?:never|not) received|(?:did not|didn['’]t) arrive|is not working)(?: yet)?[.!?]*(?: +(?:can i get another one|please resend(?: it)?|please help)[.!?]*)? *$/i.test(phrase))return true
+ if(/^password +and +(?:cannot|can['’]t|can not) +(?:log|sign) +in[.!?]* *$/i.test(phrase)&&
+    /\b(?:forgot|forgotten) (?:my |the )?$/i.test(text.slice(Math.max(0,index-30),index)))return true
+ return /^pin code (?:of|for) (?:my|the) (?:city|area|address|locality)[?.!]* *$/i.test(phrase)
+}
 function redact(input,options={},detect){
  if(!options || typeof options!=='object'||Array.isArray(options)||
     ![null,Object.prototype].includes(Object.getPrototypeOf(options))||
@@ -121,18 +144,36 @@ function redact(input,options={},detect){
   if(hits.length>=10000)throw new Error('Too many matches. Split this text into smaller parts.')
   hits.push({type:k,start:starts[a],end:ends[b-1],blocked:deny.has(k)})
  }
+ const deliveryEnds=new Set()
+ for(const m of text.matchAll(deliveryAddress)){
+  const end=m.index+m[0].length
+  add('Address',end-m[1].length,end)
+  const next=end+text.slice(end,end+8).match(/^ */)[0].length
+  deliveryEnds.add(next)
+  if(next>end&&/^[1-9]\d{5}\b/.test(text.slice(next,next+7)))add('PostalCode',next,next+6)
+ }
  for(const [k,r] of [...Object.entries(patterns),...extra,...(strict?enhanced:enhanced.filter(([k])=>block.includes(k)))]){
   for(const m of text.matchAll(r)){
    // A six-digit postal field after an address is distinct from an authentication PIN.
    // Ambiguous standalone PINs still block, including "PIN code" without postal context.
+   if(r===patterns.Secret&&supportProse(text,m.index))continue
    if(r===patterns.Secret&&/^pin +code\b/i.test(m[0])&&
-      /^pin +code\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}[1-9]\d{5}\b/i.test(text.slice(m.index))&&
-      /\b(?:postal +|(?:address|deliver to|ship to)\b[^;!?,]{1,100},[^;!?]{2,110})$/i.test(text.slice(Math.max(0,m.index-240),m.index)))continue
+      /^pin +code\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}[1-9]\d{5}\b/i.test(text.slice(m.index,m.index+48))&&
+      (/\b(?:postal +|(?:delivery|shipping|mailing) +address[ ,:]+|(?:address|deliver to|ship to)\b[^;!?,]{1,100},[^;!?]{2,110})$/i.test(text.slice(Math.max(0,m.index-240),m.index))||
+       deliveryEnds.has(m.index)))continue
+   // A labelled order is still confidential. Preserve an explicit Aadhaar denial.
+   if(k==='Aadhaar'&&/^\d{12}$/.test(m[0])&&!deny.has(k)&&
+      /\b(?:order|tracking|shipment)(?: +(?:number|no\.?|id|reference))?[ :#=-]{1,8}$/i.test(text.slice(Math.max(0,m.index-48),m.index))){
+    add('Transaction',m.index,m.index+12)
+    continue
+   }
    // Keep explicit dated business references usable. A deny policy still wins.
    if(k==='Aadhaar'&&!deny.has(k)&&/^(?:19|20)\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])-\d{4}$/.test(m[0])&&
       /\b(?:order|claim|reference|ticket|employee|invoice)(?: +(?:reference|number|no\.?|id))?[ :#-]{1,6}(?:ord|inv|tck|ref|emp|clm)-$/i.test(text.slice(Math.max(0,m.index-48),m.index)))continue
    if(k==='Card'&&!checkCard(m[0]))continue
    if(r===patterns.Secret && /^[.?!:]+$/.test(m[1]) && !text.slice(m.index+m[0].length).trim())continue
+   if(r===fullName&&/^(?:[Tt]hanks|[Tt]hank you|[Rr]egards),/.test(m[0])&&
+      /^(?:(?:customer |technical )?support team|help desk|i (?:am|will|have)\b.*)$/i.test(m[1]))continue
    if(k==='Name'&&/\b(?:branch|company|product|file|domain|project|team)\s+$/i.test(text.slice(Math.max(0,m.index-24),m.index)))continue
    if(k==='Name'&&/^I am /i.test(m[0])&&/^(?:ready|available|offline|online|waiting|interested|unable)$/i.test(m[1]))continue
    if(r===patterns.Secret && /^otp\s+(?:expired|failed|missing|delayed|invalid|pending)$/i.test(m[0])&&!/\d/.test(text))continue

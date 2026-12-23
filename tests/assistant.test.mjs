@@ -110,3 +110,20 @@ test('expired tickets and invalid adapter responses fail closed',async t=>{
  await assert.rejects(paymentStatus(async()=>({name:'private'}),{},new AbortController().signal),/lookup_failed/)
  await assert.rejects(paymentStatus(null,{},new AbortController().signal),/lookup_unavailable/)
 })
+
+test('signed support conversations mask names and addresses and withhold only actual OTP examples',async t=>{
+ const {call,sent,identity}=await setup(t)
+ const chat=text=>call({...identity,personalize:false,action:'chat',text})
+ for(const [raw,expected] of [
+  ['My name is J. D. Rao.','My name is [NAME_1].'],
+  ['My name is Ana-Maria de la Cruz.','My name is [NAME_1].'],
+  ['Send it to 12 Lake Road, Pune.','Send it to [ADDRESS_1].'],
+  ['My OTP never arrived','My OTP never arrived'],
+  ['I forgot my password and cannot log in.','I forgot my password and cannot log in.']
+ ]){
+  assert.equal((await chat(raw)).status,200)
+  assert.equal(sent.at(-1).messages[0].content,expected)
+ }
+ assert.equal((await chat('OTP did not arrive. My OTP is 123456.')).status,403)
+ assert.equal(sent.length,5)
+})

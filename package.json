@@ -51,7 +51,7 @@
     "test:oidc": "node --test integrations/oidc/adapter.test.mjs",
     "demo:assistant": "node examples/assistant.mjs",
     "demo": "node examples/quickstart.mjs",
-    "test": "node examples/quickstart.mjs && node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/integration.test.mjs tests/proxy.test.mjs tests/assistant.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs tests/context.test.mjs && node ml/evaluate.mjs",
+    "test": "node examples/quickstart.mjs && node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/integration.test.mjs tests/proxy.test.mjs tests/assistant.test.mjs && node tests/review.mjs && node --test tests/conversations.test.mjs tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs tests/context.test.mjs && node ml/evaluate.mjs",
     "evaluate:context": "node ml/evaluate.mjs --time",
     "train:context": "node ml/train.mjs",
     "check:context": "node ml/train.mjs --check",
