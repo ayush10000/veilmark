@@ -2,7 +2,7 @@
 
 **Veilmark is an open-source privacy and authorization gateway for AI applications.** It inspects text sent to models, checks replies and lets a backend put selected tool calls behind signed permissions and explicit approval.
 
-[Two-minute demo](docs/DEMO.md) | [Architecture](docs/ARCHITECTURE.md) | [Action guide](docs/ACTIONS.md) | [Gateway setup](docs/PROXY.md) | [SDK](docs/API.md) | [OpenAPI](docs/openapi.yaml) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md)
+[Architecture](docs/ARCHITECTURE.md) | [Action guide](docs/ACTIONS.md) | [Gateway setup](docs/PROXY.md) | [SDK](docs/API.md) | [OpenAPI](docs/openapi.yaml) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md)
 
 A support team might use it to classify refund tickets. The model needs to know that a refund is late. It usually has no use for the customer's phone number or UPI ID.
 
@@ -79,7 +79,7 @@ The SDK returns `unchanged`, `masked` or `blocked` in `result.decision`. On a bl
 
 Run `npm pack` in the repository. Copy the resulting archive into your application and run `npm install ./veilmark-0.6.0.tgz` there. Change the import above to `import { redact } from 'veilmark'`.
 
-The default SDK entry point uses rules. For local classifiers in Node.js, import `redactHybrid` from `veilmark/context` and pass `{ strict: true }`. See the [SDK reference](docs/API.md), [TypeScript example](consumer.mts) and [model limitations](docs/CONTEXT.md).
+The default SDK entry point uses rules. For local classifiers in Node.js, import `redactHybrid` from `veilmark/context` and pass `{ strict: true }`. See the [SDK reference](docs/API.md), [TypeScript example](consumer.mts), [browser setup](docs/API.md#browser) and [model limitations](docs/CONTEXT.md).
 
 ## Run the LLM proxy
 

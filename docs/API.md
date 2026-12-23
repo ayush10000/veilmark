@@ -4,6 +4,8 @@ The SDK exports `redact(input, policy?)` and the frozen array `types`. The [decl
 
 Use [the Node context entry point](CONTEXT.md) for local ML. It exports `redactHybrid(input, policy?)` and supports the additional `Organization` kind. The main `redact` and the standalone browser script remain rule-based.
 
+[Before sending data](#before-sending-data) | [TypeScript](#typescript) | [Browser](#browser) | [Hosting](#host-the-playground)
+
 ## Support conversations
 
 The browser and Node detectors share rules for name introductions with initials and surname particles, email sign-offs and numbered street addresses in delivery instructions. The optional Node classifiers can flag additional text. These examples are synthetic regression cases, not a guarantee for unseen formats.
@@ -79,3 +81,60 @@ A label identifies an exact matched substring within this call. It is neither an
 The detector normalises characters, removes certain formatting characters and maps matches back to original offsets. Overlapping spans merge. A blocking match takes priority. An email prefix that resembles a UPI handle is excluded from UPI matching. When blocking all email-like addresses, configure both categories. Test ambiguities before deploying.
 
 Names include selected timestamped chat speakers and repeated spellings of up to 32 detected names in the same input. Exact repetitions can refer to different people or ordinary words. No names are remembered across messages. A narrowly formatted dated reference such as `Order reference: ORD-20260101-1234` is excluded from default Aadhaar masking. Add `Aadhaar` to `block` to enforce the stricter rule even for this format. Never use a category match to verify a document or authenticate a person.
+
+## Before sending data
+
+Check access and purpose, enforce size limits and inspect every field you send, including subjects and message history. Build the outgoing payload from reviewed values only. Withhold it if any field is blocked or inspection fails. Keep provider credentials on the server. See the [working example](../examples/before-send.mjs) or use the [gateway](PROXY.md) to inspect both prompts and replies.
+
+Each SDK call starts a fresh label map. Two occurrences of `[NAME_1]` in separate calls can refer to different people.
+
+## TypeScript
+
+```ts
+import { redact, type Policy } from 'veilmark'
+
+const policy: Policy = { block: ['Secret', 'Aadhaar'], mode: 'solid' }
+
+export function candidateForReview(text: string): string | null {
+  try {
+    return redact(text, policy).text
+  } catch {
+    return null
+  }
+}
+```
+
+If this returns null, stop. An empty string is distinct from a blocked result. An unchanged result still needs review.
+
+## Browser
+
+Copy public/veilmark.js into your own static assets and load it before the listener. Example for a local HTML file beside that script:
+
+```html
+<textarea id="source" spellcheck="false"></textarea>
+<button id="inspect">Review</button>
+<pre id="preview"></pre>
+<script src="./veilmark.js"></script>
+<script>
+  const output = document.querySelector('#preview')
+  document.querySelector('#inspect').onclick = () => {
+    output.textContent = 'Withheld'
+    try {
+      const result = Veilmark.redact(document.querySelector('#source').value)
+      output.textContent = result.text ?? 'Withheld'
+    } catch {
+      output.textContent = 'Cannot inspect this input'
+    }
+  }
+</script>
+```
+
+Use textContent for untrusted output. If your content security policy restricts inline script, put the listener in a separate local JS file. The supplied playground already uses separate scripts. Do not rely on UI checks alone to enforce server policy.
+
+## Host the playground
+
+For a static host, serve the contents of public/ only. On Vercel use the repository root, Other preset, no build command and public output. The repository includes vercel.json. No model keys or hosted database are required. Keep session replay and third-party analytics off pages where users paste messages.
+
+Test the deployed preview with synthetic examples. Check both the redacted and blocked views, import a UTF-8 text file, verify copy and download, and inspect the browser network panel to confirm text is not transmitted. A local clipboard or downloaded file remains under the user's control. Opening public/index.html directly also works for the main workflow. Clipboard access depends on the browser.
+
+The SDK runs synchronously. Limit input size and measure on your target hardware. The gateway adds bounded workers and client authentication. See [load testing](../LOAD-TEST.md) and [evaluation](EVALUATION.md).

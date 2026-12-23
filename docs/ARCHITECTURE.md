@@ -39,7 +39,7 @@ This diagram shows the main paths. Inspection can also block a request before di
 
 ![A refund moves from a signed request through masking and private review to a mock handler](diagrams/refund-flow.svg)
 
-In the [demo](DEMO.md), the model receives `[UPI_1]` and `[EMAIL_1]`. It can select the UPI reference without receiving either original value. The gateway checks the proposed tool and arguments against the configured rule and resolves the reference from the current request. The amount and currency come from the signed request.
+In the [refund example](../examples/actions.mjs), the model receives `[UPI_1]` and `[EMAIL_1]`. It can select the UPI reference without receiving either original value. The gateway checks the proposed tool and arguments against the configured rule and resolves the reference from the current request. The amount and currency come from the signed request.
 
 The review contains sensitive information. Show it only to the authenticated reviewer. Keep it out of model prompts and analytics. The backend should sign a decision only after the reviewer has checked the exact destination and amount.
 
