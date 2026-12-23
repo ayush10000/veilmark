@@ -1,5 +1,31 @@
 # What the tests establish
 
+## Version 0.5 validation
+
+The [0.5 benchmark job](https://github.com/ayush10000/veilmark/actions/runs/51101031884/job/157795942302) evaluated both SDK profiles. Each covered 11,976 of 12,065 labelled spans, missed full coverage in 52 unblocked documents and blocked 286 documents. Strict mode flagged 369 of 1,403 lookalike negatives, compared with 295 under the SDK default. The broader policy affects benign business references as well as new sensitive contexts. This dataset does not establish the efficacy of the added secret, medical, minor or instruction rules. Evaluate separate labels using [the holdout scorer](VALIDATION.md#evaluate-a-private-holdout).
+
+The [offline intake checks](https://github.com/ayush10000/veilmark/actions/runs/51101032123) used generated files. A PNG and a PDF containing a test OTP were withheld after OCR. A synthetic spoken password example was withheld after local WAV transcription. A separate trained English recognizer masked entities in a short text fixture. These are functional tests only. The [two-instance test](https://github.com/ayush10000/veilmark/actions/runs/51101601369) verified a shared Redis approval nonce, simulated loss of quota connectivity, shutdown of one gateway and recovery on a second. Both gateways ran on the same CI runner.
+
+A five-minute development run at 40 requests/s on Windows and Node 22 completed 12,000 requests with 9,600 masked mock calls and 2,400 expected blocks. P95 was 18.447 ms after dispatch and 34.847 ms from the scheduled start. Peak sampled process RSS was 86 MiB. The subsequent ramp included additional history checks. Each stage lasted ten seconds with a new process, so cold starts, other local jobs and scheduling affect latency.
+
+| Offered requests/s | Completed/s rounded | P95 after dispatch, ms | P95 from scheduled start, ms |
+| ---: | ---: | ---: | ---: |
+| 40 | 40 | 64.06 | 81.41 |
+| 120 | 120 | 45.22 | 184.83 |
+| 250 | 250 | 34.53 | 63.23 |
+| 500 | 499 | 27.34 | 461.06 |
+| 40 | 40 | 32.08 | 91.52 |
+
+All 9,500 ramp responses matched the synthetic expectations. The high scheduling delay shows why throughput alone is inadequate for sizing. The proposed 50 ms target was not consistently met. No availability SLO or long-run memory stability is established here.
+
+### Image and integration checks
+
+The original runtime failed the critical advisory check. The revised image copies only the Node 24 executable from the Node build stage, installs runtime dependencies and runs with a non-root account. [The repeat scan](https://github.com/ayush10000/veilmark/actions/runs/51102727414/job/157801917842) reported zero matches across 20 packages. This applies to that build and advisory database only. It excludes optional Python tools, model weights and the deployment host.
+
+[The final runtime checks](https://github.com/ayush10000/veilmark/actions/runs/51102727476) passed on the local Ollama model and Redis alongside the two detector profiles. Repeat them against your intended infrastructure and an independent workload before handling sensitive traffic.
+
+## Earlier development fixtures
+
 The development checks below use synthetic strings. The fixtures were used during development. They cannot establish the chance of leaking a real customer's data.
 
 | Suite | Before changes to those cases | After corrections |

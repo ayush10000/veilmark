@@ -6,6 +6,12 @@ Each SDK call checks one complete plain-text string. The gateway checks each rol
 
 There is no guarantee of detection. Review output before sharing. Attachments, split streams, encoded input, indirect identifiers, free-form names, arbitrary secrets and unlabelled numbers are outside the coverage guarantee. No compliance certification is implied.
 
+## Additional controls in 0.5
+
+[Review the validation guide](docs/VALIDATION.md) before enabling document extraction or signing. Run file preflight with a separate, isolated identity, blocked network access, no gateway keys and ephemeral storage. Third-party parser and model dependencies are separate from the Node gateway image. Test their exact approved versions independently. A local extraction result does not clear the original file for sharing.
+
+The container workflow checks for critical advisories in the final image using Grype. A successful scan depends on image contents and database freshness. Build reproducibly with approved digests, retain the image identity and scan again before release. A container check cannot assess the host, application or independent local model environment.
+
 ## Gateway review for 0.4.0
 
 This is a developer review with automated checks. Independent assessors have not audited this release. For background see [OWASP guidance on sensitive information disclosure](https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/). The gateway holds plaintext in process memory during inspection. A missed value can reach the model, even if the returning answer is later blocked.

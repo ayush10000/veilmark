@@ -13,6 +13,8 @@ flowchart TD
     E -->|Blocked| F
 ```
 
+The 0.5 gateway defaults to strict mode. See [the migration notes and authorization controls](VALIDATION.md) before upgrading. The original example config keeps grant enforcement and signed audits off for compatibility.
+
 ## Offline trial
 
 From the repository root, on PowerShell 7, generate a temporary key and run the mock. Keep this terminal open.
@@ -63,7 +65,7 @@ An existing client can point its base URL at http://127.0.0.1:8787/v1 if it send
 
 ## Contract and failure behaviour
 
-- Only POST /v1/chat/completions. UTF-8 JSON up to 128 KiB, no compression. One to 32 messages. Use a string or an array of `{"type":"text","text":"..."}` parts, with up to 64 parts across the request. Parts are concatenated exactly, so include any spaces needed. The scanner checks individual parts and the combined text. The provider receives only a flattened string. Configure client `roles` to restrict access. The sample permits `user` and `assistant`. Omitting the list permits those roles plus `system` and `developer` for compatibility. Combined length including one unit per message is capped at 50,000 UTF-16 units.
+- Chat uses POST /v1/chat/completions. Separate local-only POST /v1/inspect requires a scoped client. See the [validation guide](VALIDATION.md). UTF-8 JSON up to 128 KiB, no compression. One to 32 messages. Use a string or an array of `{"type":"text","text":"..."}` parts, with up to 64 parts across the request. Parts are concatenated exactly, so include any spaces needed. The scanner checks individual parts and the combined text. The provider receives only a flattened string. Configure client `roles` to restrict access. The sample permits `user` and `assistant`. Omitting the list permits those roles plus `system` and `developer` for compatibility. Combined length including one unit per message is capped at 50,000 UTF-16 units.
 - Allowed optional fields are a boolean `stream` (default false), temperature from 0 to 2, and positive integer max_completion_tokens up to the client cap. Tools, attachments, metadata, custom provider options, alternate routes, image and audio parts are rejected. An unsupported upstream response, more than one choice, finish reason other than `stop` (including truncated `length` replies), non-text content or a response over 256 KiB is withheld.
 - Worker threads inspect complete messages. Identical matches within the request share labels. The reply has a separate label map. Additional checks test adjacent masked message boundaries joined directly or with a space. Encoded, paraphrased or arbitrarily fragmented data may still pass. Labels can occur naturally in untrusted input. Do not use them for authorisation or re-identification.
 - 400/413/415 indicate invalid or unsupported input. 401 indicates failed authentication. 403 means the input or reply was blocked. For an output block the provider has already received the inspected input. 429 indicates per-client limits. 502/503/504 indicate provider failure, service capacity or timeout. Never retry the uninspected input directly. A timeout can occur after the provider incurs cost.
@@ -95,7 +97,7 @@ Add this property at the top level of the JSON configuration alongside `provider
 
 Use a Redis REST service accepting JSON command arrays over HTTPS with bearer authentication, numeric `{"result":0}` style responses and support for `EVAL` and `ZREM`. A native redis:// socket requires a separate REST adapter. Keep the quota token separate from provider and client keys. Limit access to the namespace. Use the same namespace, aliases, limits and policies on each replica. Separate environments must have distinct namespaces.
 
-Each replica still enforces local limits. After schema validation, an atomic Redis operation applies a fixed 60-second request window and concurrent leases per client. It uses server time and releases the lease after processing. Abandoned leases expire after the provider deadline plus 15 seconds. Shared denials return 429 with Retry-After. An unavailable quota store or invalid reply returns 503 before inference. Failed release sets `releaseFailed` in the audit event. Only aliases, lease IDs, commands and limits go to the store. Keep aliases free of personal information.
+Each replica still enforces local limits. After schema validation, an atomic Redis operation applies a fixed 60-second request window and concurrent leases per client. It uses server time and releases the lease after processing. Abandoned leases expire after the provider deadline plus 15 seconds. Shared denials return 429 with Retry-After. An unavailable quota store or invalid reply returns 503 before inference. Failed release sets `releaseFailed` in the audit event. Only aliases, lease IDs, optional grant nonces, commands and limits go to the store. Keep aliases free of personal information.
 
 The shared store does not provide global spend control, user authentication, automatic failover or a global ceiling across different clients. Test replica restarts, eviction, delayed releases and store outages in staging. Use a dedicated, monitored store with eviction disabled for these keys.
 
@@ -105,7 +107,7 @@ Run a private gateway using the template, a test account, a model accepting temp
 
 ## Package as a private sidecar
 
-Run `docker build --pull -t veilmark:0.4.0 .` in the checkout. The image runs as the Node user and includes only the runtime, entry files and license. The allowlist in `.dockerignore` excludes your configuration. The container test runs with a read-only filesystem, no external network, dropped capabilities and no published ports. It mounts the probe from the checkout for the test. Nothing is published to a registry.
+Run `docker build --pull -t veilmark:0.5.0 .` in the checkout. The image runs as the Node user and includes only the runtime, entry files and license. The allowlist in `.dockerignore` excludes your configuration. The container test runs with a read-only filesystem, no external network, dropped capabilities and no published ports. It mounts the probe from the checkout for the test. Nothing is published to a registry.
 
 For a replicated deployment, run one gateway alongside each application in a shared pod network namespace. Your backend calls `http://127.0.0.1:8787/v1/chat/completions` within its pod. Keep the loopback binding. Separate containers on a default bridge have separate loopback interfaces and cannot use this address to reach each other.
 

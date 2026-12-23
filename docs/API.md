@@ -6,6 +6,7 @@ The SDK exports `redact(input, policy?)` and the frozen array `types`. The [decl
 
 | Option | Default | Behaviour |
 | --- | --- | --- |
+| `strict` | `false` | Enable [additional contextual rules and mandatory blocks](VALIDATION.md). Gateway and browser default to true |
 | `mode` | `'tokens'` | Use numbered labels or choose `'solid'` for fixed blocks |
 | `block` | `[]` | Array of exact category names that should withhold the whole message |
 | `terms` | `[]` | Literal, case-insensitive phrases. Up to 30 strings, each 1–100 UTF-16 units. Surrounding spaces are trimmed |
