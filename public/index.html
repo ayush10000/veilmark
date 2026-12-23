@@ -1,17 +1,75 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Veilmark · Private text redactor</title><link rel="stylesheet" href="app.css"><script defer src="veilmark.js"></script><script defer src="app.js"></script></head>
-<body><header><nav><strong><svg viewBox="0 0 38 34" width="34" height="34" fill="currentColor"><path d="M0 3h10l9 17L28 3h10L22 32h-6Z"/><path d="M13 3h12l-6 11Z" fill="#2cb68c"/></svg>Veilmark</strong><button id="studio" class="active">Redactor</button><button id="sdk">Developer SDK</button><span class="push private">● &nbsp; On-device processing</span></nav></header>
-<main><section id="home"><div class="row heading"><div><h1>Text redactor</h1><p>Remove personal details before sharing text with AI tools or teammates.</p></div><button class="push" id="edit"><span data-i="settings"></span> Redaction rules</button></div>
-<div class="workspace"><div class="pair"><div class="panel"><div class="bar"><span data-i="file"></span>Original text<select aria-label="Load example" id="sample" class="push"><option value="">Load sample</option><option>Support ticket</option><option>KYC update</option><option>Bank transfer</option><option>OTP check</option><option>Employee reference</option><option>Combined identifiers</option><option>Instruction override</option></select></div>
-<textarea id="source" spellcheck="false" autocomplete="off" aria-label="Original text" placeholder="Paste your text or import a .txt file…"></textarea>
-<div class="bar foot"><button id="upload"><span data-i="upload"></span>Import .txt</button><input id="file" type="file" accept=".txt,text/plain" hidden><button id="clear">Clear</button><small class="push" id="size"></small></div></div>
-<div class="panel"><div class="bar"><span data-i="shield"></span>Redacted text<select id="mode" class="push" aria-label="Mask style"><option value="tokens">Labels</option><option value="solid">Solid blocks</option></select></div><div id="output" aria-label="Redacted text"></div><div class="bar foot"><small role="status" id="status"></small><button id="download" class="push" aria-label="Download redacted text" title="Download .txt"><span data-i="download"></span></button><button id="copy" class="green"><span data-i="copy"></span>Copy text</button></div></div></div></div>
-<div class="card"><div class="row"><b>Detected details</b><small id="total"></small></div><div id="tags"></div></div>
-<p class="note">Strict mode is on. Text stays in this tab. Detection can miss details. Review the result before sharing. Select missed text in the original and open Redaction rules to mask it.</p></section>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Veilmark · Text redactor</title>
+  <link rel="stylesheet" href="app.css">
+  <script defer src="veilmark.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+<header>
+  <nav aria-label="Workspace">
+    <strong><svg width="36" height="34" viewBox="0 0 40 36" aria-hidden="true">
+      <path fill="#7667ff" d="M0 3h11l14 29H14z"/>
+      <path fill="#4733de" d="M14 32 28 3h12L25 32z"/>
+      <path fill="#a99eff" d="M15 3h9l-4.5 10z"/>
+    </svg>Veilmark</strong>
+    <div class="tabs">
+      <button id="studio" class="active" aria-pressed="true"><span data-i="scan"></span>Redactor</button>
+      <button id="sdk" aria-pressed="false"><span data-i="code"></span>Developer SDK</button>
+    </div>
+    <div class="tools"><span class="private">On-device processing</span>
+      <button id="theme" aria-label="Dark mode" aria-pressed="false" title="Toggle theme"><span data-i="moon"></span><span data-i="sun"></span></button>
+    </div>
+  </nav>
+</header>
+<main>
+<section id="home">
+  <div class="heading">
+    <div><h1>Text redactor</h1><p>Mask personal details before sharing text with AI tools or teammates.</p></div>
+    <button id="edit"><span data-i="settings"></span>Redaction rules</button>
+  </div>
+  <div class="pair">
+    <section class="panel">
+      <div class="bar"><span data-i="file"></span>Original text
+        <div class="select push"><select aria-label="Load example" id="sample" class="push"><option value="">Load sample</option><option>Support ticket</option><option>KYC update</option><option>Bank transfer</option><option>OTP check</option><option>Employee reference</option><option>Combined identifiers</option><option>Instruction override</option></select><span data-i="down"></span></div>
+      </div>
+      <textarea id="source" spellcheck="false" autocomplete="off" aria-label="Original text" placeholder="Paste text here or import a .txt file…"></textarea>
+      <div class="bar foot">
+        <button id="upload"><span data-i="upload"></span>Import .txt</button>
+        <input id="file" type="file" accept=".txt,text/plain" hidden>
+        <button id="clear"><span data-i="trash"></span>Clear</button>
+        <small class="push" id="size"></small>
+      </div>
+    </section>
+    <button class="flow" id="rescan" aria-label="Recheck text" title="Recheck text"><span data-i="arrow"></span></button>
+    <section class="panel preview">
+      <div class="bar"><span data-i="shield"></span>Redacted text
+        <div class="select push"><select id="mode" aria-label="Mask style"><option value="tokens">Labels</option><option value="solid">Solid blocks</option></select><span data-i="down"></span></div>
+      </div>
+      <div id="output" tabindex="0" role="region" aria-label="Redacted text"></div>
+      <div class="bar foot">
+        <small role="status" id="status"></small>
+        <button id="download" class="push" aria-label="Download redacted text" title="Download .txt"><span data-i="download"></span></button>
+        <button id="copy" class="primary"><span data-i="copy"></span>Copy text</button>
+      </div>
+    </section>
+  </div>
+  <section class="card details">
+    <div class="summary"><span data-i="fingerprint"></span><div><b>Detected details</b><small id="total"></small></div></div>
+    <div id="tags"></div>
+  </section>
+  <div class="note"><span data-i="lock"></span><b>Strict mode on</b><span>Detection can miss details. Review before sharing.</span>
+    <button id="help" class="push"><span data-i="help"></span>How it works</button>
+  </div>
+</section>
 <section id="dev" hidden><h1>Developer SDK</h1><p>Use the same local detector in your application. No account or API key required.</p><div class="card"><h2>Browser</h2><p>Download the script and place it beside your HTML file.</p><pre>&lt;script src="veilmark.js"&gt;&lt;/script&gt;
 &lt;script&gt;
   const result = Veilmark.redact("My PAN is ABCDE1234F")
   if (result.text !== null) console.log(result.text)
-&lt;/script&gt;</pre><a href="veilmark.js" download>Download veilmark.js ↓</a><h2>Node.js</h2><p>From the extracted project root, run <code>npm pack</code>. Install the resulting .tgz file in your project with npm install. Use the package name from package.json.</p><pre>const { redact } = require('veilmark')
+&lt;/script&gt;</pre><a href="veilmark.js" download>Download veilmark.js </a><h2>Node.js</h2><p>From the extracted project root, run <code>npm pack</code>. Install the resulting .tgz file in your project with npm install. Use the package name from package.json.</p><pre>const { redact } = require('veilmark')
 const message = 'Project Mango is ready.'
 const result = redact(message, {
   block: ['Aadhaar'],
@@ -19,4 +77,13 @@ const result = redact(message, {
 })
 if (result.decision === 'blocked') throw Error('Withheld')
 console.log(result.counts)</pre><p>Use the locally built archive for local installation. This release has not been published to npm. Always check the decision before forwarding. The detector makes no network requests.</p></div></section>
-</main><dialog id="modal"><form id="form"><div class="row"><b>Redaction rules</b><button type="button" id="close" class="push">Cancel</button></div><p>Checked categories block export. Strict mode always blocks detected secrets, child or medical indicators, instruction overrides, selected encodings and risky combinations of identifiers.</p><div id="rules"></div><label for="words">Extra words or phrases to mask</label><textarea id="words" spellcheck="false" autocomplete="off" placeholder="One term per line, up to 30 terms"></textarea><p>Rules last until this tab reloads. Clear removes the text and custom phrases.</p><button class="green">Apply rules</button></form></dialog><div id="toast" hidden role="status"></div></body></html>
+</main><dialog id="modal"><form id="form"><div class="row"><b>Redaction rules</b><button type="button" id="close" class="push">Cancel</button></div><p>Checked categories block export. Strict mode always blocks detected secrets, child or medical indicators, instruction overrides, selected encodings and risky combinations of identifiers.</p><div id="rules"></div><label for="words">Extra words or phrases to mask</label><textarea id="words" spellcheck="false" autocomplete="off" placeholder="One term per line, up to 30 terms"></textarea><p>Rules last until this tab reloads. Clear removes the text and custom phrases.</p><button class="primary">Apply rules</button></form></dialog><dialog id="tips" aria-labelledby="helpTitle">
+  <h2 id="helpTitle">How it works</h2>
+  <p>Paste text or import a UTF-8 .txt file up to 50,000 characters. The browser checks it locally using strict rules.</p>
+  <p>Click a detected category to select its first match in the original. Click again to cycle through matches. To mask a missed phrase, select it and open Redaction rules.</p>
+  <p>Review the preview before copying or downloading. Blocking disables both actions. Clear removes your text and custom phrases.</p>
+  <button class="primary" id="dismiss">Got it</button>
+</dialog>
+<div id="toast" hidden role="status"></div>
+</body>
+</html>
