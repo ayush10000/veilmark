@@ -123,6 +123,9 @@ function normalize(s){
 function supportProse(text,index){
  if(index+160<text.length)return false
  const phrase=text.slice(index)
+ if(/^otp +(?:abhi +tak +)?nahi +(?:aaya|aya|mila|mil +raha)(?: +hai)?[.!?]* *$/i.test(phrase))return true
+ if(/^(?:ओटीपी|otp) +(?:अभी +तक +)?नहीं +(?:आया|मिला)(?: +है)?[।.!?]* *$/iu.test(phrase))return true
+ if(/^ওটিপি +(?:আসেনি|পাইনি)[।.!?]* *$/u.test(phrase))return true
  if(/^otp +(?:(?:has +)?(?:never arrived|expired|not arrived|not been received)|was (?:never|not) received|(?:did not|didn['’]t) arrive|is not working)(?: yet)?[.!?]*(?: +(?:can i get another one|please resend(?: it)?|please help)[.!?]*)? *$/i.test(phrase))return true
  if(/^password +and +(?:cannot|can['’]t|can not) +(?:log|sign) +in[.!?]* *$/i.test(phrase)&&
     /\b(?:forgot|forgotten) (?:my |the )?$/i.test(text.slice(Math.max(0,index-30),index)))return true
@@ -156,7 +159,7 @@ function redact(input,options={},detect){
   for(const m of text.matchAll(r)){
    // A six-digit postal field after an address is distinct from an authentication PIN.
    // Ambiguous standalone PINs still block, including "PIN code" without postal context.
-   if(r===patterns.Secret&&supportProse(text,m.index))continue
+   if(k==='Secret'&&supportProse(text,m.index))continue
    if(r===patterns.Secret&&/^pin +code\b/i.test(m[0])&&
       /^pin +code\s{0,8}(?:is\s{1,6})?[:=-]?\s{0,8}[1-9]\d{5}\b/i.test(text.slice(m.index,m.index+48))&&
       (/\b(?:postal +|(?:delivery|shipping|mailing) +address[ ,:]+|(?:address|deliver to|ship to)\b[^;!?,]{1,100},[^;!?]{2,110})$/i.test(text.slice(Math.max(0,m.index-240),m.index))||

@@ -8,6 +8,7 @@ public/*
 proxy/*
 !proxy/controls.mjs
 !proxy/config.mjs
+!proxy/actions.mjs
 !proxy/providers.mjs
 !proxy/context.mjs
 !proxy/features.mjs

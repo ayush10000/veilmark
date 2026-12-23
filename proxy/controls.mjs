@@ -28,7 +28,8 @@ export function authorize(client,operation,cfg,header,body){
  if(pieces.length!==4||!client.purposes.includes(purpose)||!/^\d{10}$/.test(expiry)||
     !/^[a-f0-9-]{36}$/.test(nonce)||exp<=now||exp>now+60)deny()
  const claims=[client.id,operation,purpose,cfg.region,cfg.model,exp,nonce]
- if(!matches(client.grantKey,signedBody(claims,body),tag))deny()
+ const signingKey=operation==='decide'?client.actions.approvalKey:client.grantKey
+ if(!matches(signingKey,signedBody(claims,body),tag))deny()
  for(const [id,until] of client.usedGrants)if(until<=now)client.usedGrants.delete(id)
  if(client.usedGrants.has(nonce))deny()
  if(client.usedGrants.size>=8192)throw new Failure(503,'grant_capacity')

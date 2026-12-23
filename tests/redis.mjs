@@ -87,3 +87,25 @@ try{
 }finally{
  for(const s of servers)if(s.listening)s.shutdown()
 }
+
+// Two replicas share anti-replay state. Pending ciphertext is deliberately local.
+const {actionDemo,settings,refund}=await import('../examples/actions.mjs')
+const actionsConfig=structuredClone(settings)
+actionsConfig.sharedQuota={url:config.url,keyEnv:'STORE',namespace:randomUUID()}
+actionsConfig.clients[0].concurrency=8
+const first=await actionDemo({quotaSend:send},actionsConfig)
+const second=await actionDemo({quotaSend:send,env:first.env,authorizeAction:async()=>true},actionsConfig)
+try{
+ const payload={...first.identity,...refund}
+ const grant=issueGrant({key:first.env.GRANT,approved:true,client:'support',operation:'propose',
+  purpose:'billing',model:'demo',region:'in',body:JSON.stringify(payload)})
+ const proposal=await first.call('propose',payload,{grant})
+ assert.equal(proposal.status,200)
+ assert.equal((await second.call('propose',payload,{grant})).status,403)
+ const approval={...first.identity,id:proposal.data.id,decision:'approve'}
+ assert.equal((await second.call('decide',approval)).status,403)
+ assert.equal((await first.call('decide',approval)).status,200)
+ assert.equal(first.executions.length,1)
+ assert.equal(second.executions.length,0)
+ console.log('Shared grant replay blocked and approval pinned to originating replica')
+}finally{first.server.shutdown();second.server.shutdown()}

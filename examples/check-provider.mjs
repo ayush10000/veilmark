@@ -5,9 +5,12 @@ import {redact} from '../index.mjs'
 import {request} from 'node:http'
 import {pathToFileURL} from 'node:url'
 
-export async function checkProvider({key,model,port=8787,socketPath}){
+export async function checkProvider({key,model,port=8787,socketPath,kind='openai'}){
  if(!/^[!-~]{32,512}$/.test(key||'')||!model||!Number.isInteger(port)||port<1||port>65535)throw Error()
- for(const [stream,blocked] of [[false,true],[false,false],[true,false]]){
+ if(!['openai','anthropic','gemini'].includes(kind))throw Error()
+ const probes=[[false,true],[false,false]]
+ if(kind==='openai')probes.push([true,false])
+ for(const [stream,blocked] of probes){
   const content=blocked?'OTP: 123456':'Say hello to synthetic@example.org.'
   await new Promise((resolve,reject)=>{
    const req=request({method:'POST',host:'127.0.0.1',port,socketPath,path:'/v1/chat/completions',
@@ -42,8 +45,9 @@ export async function checkProvider({key,model,port=8787,socketPath}){
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  try{
-  await checkProvider({key:process.env.VEILMARK_SUPPORT_KEY,model:process.env.VEILMARK_TEST_MODEL,port:Number(process.env.PORT||8787)})
-  console.log('Gateway input block, JSON and buffered SSE checks passed.')
+  const kind=process.env.VEILMARK_TEST_KIND||'openai'
+  await checkProvider({kind,key:process.env.VEILMARK_SUPPORT_KEY,model:process.env.VEILMARK_TEST_MODEL,port:Number(process.env.PORT||8787)})
+  console.log(kind==='openai'?'Gateway input block, JSON and buffered SSE checks passed.':'Gateway input block and JSON checks passed.')
  }catch{
   console.error('Gateway check failed. Verify settings, local service and audit status codes.')
   process.exitCode=1

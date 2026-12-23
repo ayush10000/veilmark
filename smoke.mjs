@@ -1,3 +1,5 @@
+import {createGateway,issueGrant,mcpAction} from 'veilmark/gateway'
+if(![createGateway,issueGrant,mcpAction].every(fn=>typeof fn==='function'))throw Error('Gateway exports missing')
 import {redactHybrid} from 'veilmark/context'
 import {redact,types} from 'veilmark'
 import assert from 'node:assert/strict'

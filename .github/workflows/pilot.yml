@@ -1,7 +1,7 @@
 name: Pilot verification
 on:
   push:
-    branches: [main, feature/llm-proxy]
+    branches: [main, feature/llm-proxy, feature/agent-authorization]
     paths: ['ml/**','proxy/**','tests/**','public/veilmark.js','.github/workflows/pilot.yml']
 permissions:
   contents: read

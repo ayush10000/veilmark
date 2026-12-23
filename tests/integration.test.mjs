@@ -6,6 +6,7 @@ import {once} from 'node:events'
 import {request} from 'node:http'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
+import {checkProvider} from '../examples/check-provider.mjs'
 import {createGateway} from '../proxy/server.mjs'
 
 const urls={
@@ -42,7 +43,7 @@ async function fixture(t,kind='anthropic'){
   req.on('error',reject)
   req.end(JSON.stringify(data))
  })
- return {calls,events,server,call,cfg,env,mock}
+ return {socketPath,calls,events,server,call,cfg,env,mock}
 }
 
 for(const kind of Object.keys(urls))test(kind+' only receives masked turns and returns inspected text',async t=>{
@@ -70,6 +71,12 @@ for(const kind of Object.keys(urls))test(kind+' only receives masked turns and r
  assert.equal((await call(data)).status,502)
  cfg.provider.url='https://other.invalid/v1/chat/completions'
  assert.throws(()=>createGateway(cfg,{env}))
+})
+
+for(const kind of Object.keys(urls))test(kind+' verification probes only supported response modes',async t=>{
+ const {socketPath,calls,env}=await fixture(t,kind)
+ await checkProvider({socketPath,kind,model:'demo',key:env.CLIENT})
+ assert.equal(calls.length,1)
 })
 
 test('evaluation reports decisions without model calls or payloads, readiness exercises scanner',async t=>{

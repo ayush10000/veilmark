@@ -28,6 +28,11 @@ jobs:
           npm ci --prefix integrations/oidc --ignore-scripts --no-fund --no-audit
           npm run test:oidc
           npm run load:assistant
+      - name: MCP client and server on isolated in-memory transports
+        run: |
+          npm install --prefix integrations/mcp --ignore-scripts --no-audit --no-fund --no-save @modelcontextprotocol/sdk@1.30.0
+          node integrations/mcp/roundtrip.mjs
+          npm run load:actions
       - name: Render the library chart inside a sample app
         run: |
           helm lint deploy/veilmark

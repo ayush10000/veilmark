@@ -55,3 +55,12 @@ test('international contacts, mixed separators and recovery credentials',()=>{
  for(const s of ['Backup code: AB12-CD34','Cookie: id=exampleToken','TOTP: 123456'])assert.equal(scan(s).text,null)
  for(const s of ['Reset my recovery code please','Increment +42','Cookie preferences'])assert.equal(scan(s).decision,'unchanged')
 })
+
+test('support complaints with no disclosed code in Hindi, Hinglish and Bengali',()=>{
+ for(const raw of ['Mera OTP nahi aaya','OTP abhi tak nahi mila','ओटीपी नहीं आया।','मुझे ओटीपी अभी तक नहीं मिला','ওটিপি আসেনি']){
+  assert.equal(scan(raw).decision,'unchanged',raw)
+ }
+ for(const raw of ['OTP nahi mila 123456','ओटीपी: १२३४५६','ওটিপি ১২৩৪৫৬','OTP: nahi aaya']){
+  assert.equal(scan(raw).text,null,raw)
+ }
+})

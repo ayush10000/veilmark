@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import {createActions} from './actions.mjs'
 import {upstream,nativeReply} from './providers.mjs'
 import {openSession,paymentStatus} from './session.mjs'
 import {metrics} from './metrics.mjs'
@@ -102,8 +103,9 @@ async function complete(send,cfg,body,signal){
  }
 }
 
-export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lookupPayment,audit=e=>console.log(JSON.stringify(e))}={}){
+export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lookupPayment,tools,plan,authorizeAction,audit=e=>console.log(JSON.stringify(e))}={}){
  const cfg=configure(raw,env)
+ const actions=createActions({tools,plan,authorizeAction})
  const stats=metrics()
  const sign=cfg.auditKey&&chainAudit(cfg.auditKey)
  const acquire=cfg.quota&&sharedQuota(cfg.quota,quotaSend)
@@ -145,13 +147,14 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
     requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin')&&
       cfg.canScrape(req.headers.authorization),401,'unauthorized')
     res.writeHead(200,{'content-type':'text/plain; version=0.0.4; charset=utf-8','cache-control':'no-store'})
-    res.end(stats.render(active))
+    res.end(stats.render(active,actions.summary()))
     return
    }
+   const action=req.url==='/v1/actions/propose'?'propose':req.url==='/v1/actions/decide'?'decide':null
    const evaluate=req.url==='/v1/evaluate'
    const assistant=req.url==='/v1/assistant'
    const local=req.url==='/v1/inspect'
-   requireOr(req.method==='POST'&&(local||assistant||evaluate||req.url==='/v1/chat/completions'),404,'unknown_route')
+   requireOr(req.method==='POST'&&(action||local||assistant||evaluate||req.url==='/v1/chat/completions'),404,'unknown_route')
    requireOr(req.headersDistinct.authorization?.length===1&&!Object.hasOwn(req.headers,'origin'),401,'unauthorized')
    client=cfg.authenticate(req.headers.authorization)
    requireOr(client,401,'unauthorized')
@@ -172,8 +175,9 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
     requireOr(only(body,['subject','session','role','action','ticket','personalize','displayName','text'])&&
      (body.action==='last_payment'?!Object.hasOwn(body,'text'):validText(body.text)&&!body.text.includes('[')),400,'unsupported_request')
    }
-   const params=local||assistant?{stream:false}:validate(body,cfg,client)
-   const operation=evaluate?'evaluate':assistant?'assistant':local?body.source:'chat'
+   if(action==='propose')requireOr(validText(body?.text),400,'unsupported_request')
+   const params=action||local||assistant?{stream:false}:validate(body,cfg,client)
+   const operation=action||(evaluate?'evaluate':assistant?'assistant':local?body.source:'chat')
    const grant=authorize(client,operation,cfg,req.headersDistinct['x-veilmark-grant'],raw)
    if(grant)event.purpose=grant.purpose
    event.operation=operation
@@ -186,6 +190,27 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
      throw new Failure(429,'shared_limit')
     }
     lease=attempt
+   }
+   if(action){
+    if(closing)throw new Failure(503,'closing')
+    const signal=controller.signal
+    timer=setTimeout(()=>controller.abort(),cfg.timeoutMs)
+    const valid=()=>!closing&&!client.disabled&&revision===policyVersion&&!res.destroyed
+    const inspect=async text=>{
+     const result=await pool.inspect({messages:[{role:'user',content:text}],policy:client.policy,ml:true,bind:true})
+     requireOr(!result.failed,503,'inspection_failed')
+     requireOr(!result.denied,403,'input_blocked')
+     event.input=result.counts
+     return result
+    }
+    const provider=async input=>{
+     const instruction='Choose one offered tool. Reply with JSON only, shaped as {"tool":"tool_name","args":{"field":"[TYPE_1]"}}. Use exactly the listed fields and reference tokens from this request. No literal values. If impossible return {}.'
+     const messages=[{role:'system',content:instruction},{role:'user',content:JSON.stringify(input)}]
+     const answer=await complete(send,cfg,{model:cfg.model,stream:false,max_completion_tokens:client.maxTokens,messages},signal)
+     return answer.content
+    }
+    const result=await actions.handle({body,client,grant,operation,event,signal,scan:inspect,provider,valid})
+    return respond(200,result)
    }
    if(evaluate){
     const result=await pool.inspect({messages:body.messages,policy:client.policy,ml:client.ml})
@@ -260,8 +285,14 @@ export function createGateway(raw,{env=process.env,send=fetch,quotaSend=fetch,lo
  })
  server.maxConnections=256
  server.setTimeout(15000+cfg.timeoutMs,s=>s.destroy())
- server.on('close',()=>pool.close())
- server.applyPolicy=changes=>{cfg.applyPolicy(changes);return ++revision}
+ server.on('close',()=>{actions.close();pool.close()})
+ server.actionStatus=actions.summary
+ server.pauseActions=value=>{
+  if(typeof value!=='boolean')throw Error('Expected boolean')
+  actions.pause(value)
+  revision++
+ }
+ server.applyPolicy=changes=>{cfg.applyPolicy(changes);actions.clear();return ++revision}
  server.revokeClient=cfg.revoke
  server.shutdown=()=>{closing=true;server.close()}
  return server
