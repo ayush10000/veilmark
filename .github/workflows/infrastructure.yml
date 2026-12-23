@@ -1,0 +1,67 @@
+name: Infrastructure integrations
+on:
+  push:
+    paths:
+      - '.github/workflows/infrastructure.yml'
+      - 'deploy/**'
+      - 'compose.yaml'
+      - 'integrations/**'
+      - 'tests/**'
+      - 'proxy/**'
+      - 'public/veilmark.js'
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Python loopback HTTP, SSO and assistant load
+        run: |
+          PYTHON=python3 npm run test:python
+          npm ci --prefix integrations/oidc --ignore-scripts --no-fund --no-audit
+          npm run test:oidc
+          npm run load:assistant
+      - name: Render the library chart inside a sample app
+        run: |
+          helm lint deploy/veilmark
+          mkdir -p "$RUNNER_TEMP/app/charts" "$RUNNER_TEMP/app/templates"
+          cp -R deploy/veilmark "$RUNNER_TEMP/app/charts/"
+          printf 'apiVersion: v2\nname: example\nversion: 1.0.0\n' > "$RUNNER_TEMP/app/Chart.yaml"
+          cat > "$RUNNER_TEMP/app/templates/pod.yaml" <<'EOF'
+          apiVersion: v1
+          kind: Pod
+          metadata:
+            name: test
+          spec:
+            containers:
+              - name: backend
+                image: example
+            {{- include "veilmark.sidecar" .Values.veilmark | nindent 4 }}
+            volumes:
+            {{- include "veilmark.volume" .Values.veilmark | nindent 4 }}
+          EOF
+          helm template example "$RUNNER_TEMP/app" --set veilmark.image=example,veilmark.secret=keys,veilmark.configSecret=config | grep 'name: veilmark-config'
+      - name: Offline Compose trial
+        run: docker compose run --rm --build demo
+  privacy-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Strict hybrid regression against pinned synthetic labels
+        run: |
+          curl -fsSL --retry 2 --max-time 60 --max-filesize 25000000 'https://huggingface.co/datasets/maskflow-ai/indiapii-bench/resolve/eca9abbc42000198d8ad32c450b3e34a0d4b4171/indiapii-v1.0.jsonl' -o "$RUNNER_TEMP/bench.jsonl"
+          echo "93f7058c16909541c3c769e2456baa4f461eb20f75ece7ab8c21b94fc42531b0  $RUNNER_TEMP/bench.jsonl" | sha256sum -c -
+          node tests/external.mjs "$RUNNER_TEMP/bench.jsonl" --strict --ml --check-ml

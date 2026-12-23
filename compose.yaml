@@ -1,0 +1,15 @@
+# Offline trial only. No port, API key or network access is needed.
+services:
+  demo:
+    build: .
+    entrypoint: ["node", "examples/assistant.mjs"]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=16m,mode=1777
+    volumes:
+      - ./examples:/app/examples:ro
+    healthcheck:
+      disable: true

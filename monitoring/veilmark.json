@@ -49,7 +49,7 @@
     {
       "type": "timeseries",
       "id": 2,
-      "title": "Gateway latency · p95",
+      "title": "Gateway latency Â· p95",
       "datasource": {
         "type": "prometheus",
         "uid": "${DS_PROMETHEUS}"
@@ -130,6 +130,35 @@
         "x": 12,
         "y": 9,
         "w": 12,
+        "h": 9
+      }
+    },
+    {
+      "type": "timeseries",
+      "id": 5,
+      "title": "Dry-run decisions per second",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${DS_PROMETHEUS}"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (rate(veilmark_evaluations_total[5m]))",
+          "legendFormat": "{{decision}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 18,
+        "w": 24,
         "h": 9
       }
     }

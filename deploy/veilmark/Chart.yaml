@@ -1,0 +1,5 @@
+apiVersion: v2
+name: veilmark
+description: Loopback privacy gateway sidecar for existing applications
+type: library
+version: 0.1.0

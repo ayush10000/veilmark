@@ -38,3 +38,20 @@ test('sentence-initial calls mask both person and reference while retaining surr
  }
  assert.equal(scan('Please call our help desk.').decision,'unchanged')
 })
+
+test('international contacts, mixed separators and recovery credentials',()=>{
+ for(const [kind,value] of [
+  ['Phone','+1 (202) 555-0175 ext. 31'],['Phone','+44 20 7946 0958'],
+  ['Email','a@domain [dot] example.org'],['Email','zo\u00eb@b\u00fccher.example'],
+  ['Email','a (at) example [dot] org']
+ ]){
+  const message='\u{1f4e7} '+value
+  const r=scan(message)
+  assert.equal(r.text,'\u{1f4e7} ['+kind.toUpperCase()+'_1]')
+  assert.equal(r.entities[0].end,message.length)
+  assert.equal(redact(message,{block:[kind]}).decision,'blocked')
+ }
+ assert.equal(scan('Delivery address: Cedar House, Lake Road.').text,'Delivery address: [ADDRESS_1].')
+ for(const s of ['Backup code: AB12-CD34','Cookie: id=exampleToken','TOTP: 123456'])assert.equal(scan(s).text,null)
+ for(const s of ['Reset my recovery code please','Increment +42','Cookie preferences'])assert.equal(scan(s).decision,'unchanged')
+})

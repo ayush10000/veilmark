@@ -2,12 +2,14 @@
 // Fixed vocabulary only. Do not label by user, session, route text or prompt.
 export function metrics(){
  const totals=new Map()
+ const evaluations={blocked:0,masked:0,unchanged:0}
  const bounds=[10,25,50,100,250,500,1000,2500,5000,10000,30000,Infinity]
  const buckets=bounds.map(()=>0)
  let count=0,sum=0,masked=0
  return {
   observe(event){
    count++
+   if(event.evaluation)evaluations[event.evaluation]++
    sum+=event.durationMs
    const outcome=event.status===200?'ok':event.status===429?'limited':
     ['input_blocked','output_blocked'].includes(event.code)?'blocked':
@@ -20,6 +22,8 @@ export function metrics(){
   },
   render(active){
    return [
+    '# TYPE veilmark_evaluations_total counter',
+    ...Object.entries(evaluations).map(([decision,n])=>'veilmark_evaluations_total{decision="'+decision+'"} '+n),
     '# TYPE veilmark_active gauge','veilmark_active '+active,
     '# TYPE veilmark_matches_total counter','veilmark_matches_total '+masked,
     '# TYPE veilmark_requests_total counter',
