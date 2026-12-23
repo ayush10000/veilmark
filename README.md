@@ -18,7 +18,7 @@ Only text your application sends through Veilmark is checked. Detection can miss
 With Git and Node.js 20 or newer, run the offline demo. It uses a temporary gateway and a mock provider. No package installation or provider key is required.
 
 ```sh
-git clone --branch feature/agent-authorization https://github.com/ayush10000/veilmark.git
+git clone https://github.com/ayush10000/veilmark.git
 cd veilmark
 npm run demo
 ```
