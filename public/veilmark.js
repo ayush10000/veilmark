@@ -48,12 +48,12 @@ const extra = [
 // Additional rules for high-sensitivity contexts. Preserve the original offsets
 // through the same normalizer as every other detector.
 const enhanced=[
- ['Phone', /(?<![\w+])\+[1-9](?:[ ().-]{0,4}\d){7,14}(?!\d)(?: {0,3}(?:ext\.?|x) {0,3}\d{1,6})?/gi],
+ ['Phone', /(?<![\w+])\+(?!91)[1-9](?:[ ().-]{0,4}\d){7,14}(?!\d)(?: {0,3}(?:ext\.?|x) {0,3}\d{1,6})?/gi],
  ['Email', /(?<![\p{L}\p{M}\d.+_-])[\p{L}\p{M}\d.+_-]{1,128} {0,3}@ {0,3}[\p{L}\p{M}\d-]{1,63}(?:\.[\p{L}\p{M}\d-]{1,63}){1,10}/gu],
  ['Email', /(?<![\w.+-])[\w.+-]{1,80} {0,4}(?:\[at\]|\(at\)|@| at ) {0,4}[\w-]{1,63}(?: {0,4}(?:\[dot\]|\(dot\)| dot ) {0,4}[\w-]{1,63}){1,6}(?:\.[\w-]{1,63}){0,4}/gi],
  ['Secret', /\b(?:recovery[ _-]code|backup[ _-]code|one[ -]time[ -]password|totp|authenticator[ -]code)\b[ :=-]{1,8}(?:is +)?(?=[a-z0-9-]{0,15}\d)[a-z0-9]{3,16}(?:[ -][a-z0-9]{2,8}){0,3}\b/gi],
  ['Secret', /\b(?:cookie|set-cookie) *: *[a-z0-9_.-]{1,64}=[^;\s]{4,}/gi],
- ['Address', /\b(?:shipping|delivery|residential|home|mailing) +address *[:=-] *([#\p{L}\d][\p{L}\p{M}\d ,'/#()-]{4,180})(?=[;.!?]|$)/giu],
+ ['Address', /\b(?:shipping|delivery|residential|home|mailing) +address *[:=-] *(\p{L}[\p{L}\p{M} ,'-]{3,160} (?:road|rd|lane|street|avenue|nagar|marg|colony|enclave|apartments|society|house|park))(?=[;.!?]|$)/giu],
  ['Name',/(?:আমার নাম|আমার নাম হলো|பெயர்|என் பெயர்|నా పేరు|ನನ್ನ ಹೆಸರು|എന്റെ പേര്|મારું નામ|मेरा नाम|माझे नाव|ਮੇਰਾ ਨਾਮ)[ :=-]{1,8}((?!है )[\p{L}\p{M}]{2,40}(?: +(?!(?:है|और|का|से|को|की|में|எனது|আমার)(?: |$))[\p{L}\p{M}]{2,40}){0,2})/gu],
  ['Name',/\b(?:[Ss]igned [Bb]y|[Pp]atient [Ii]s|[Ss]peak (?:[Tt]o|[Ww]ith)|[Pp]lease [Cc]all|[Rr]efund [Ff]or|[Mm]et [Ww]ith|[Aa]ssigned [Tt]o|[Bb]elongs [Tt]o|[Ss]end [Tt]o|[Pp]ay [Tt]o|[Aa]sk|Dr\.?|Mr\.?|Ms\.?|Mrs\.?)[ ,:=-]{1,6}(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){1,3})/gu],
  ['EmployeeID',/\b(?:employee|staff|student|client|customer|member|policy|patient|user)[ _-]?(?:id|number|no\.?|code)["']?[ :=#-]{1,10}["']?([a-z0-9][\w/-]{2,63})/gi],

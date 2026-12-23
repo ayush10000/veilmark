@@ -22,7 +22,7 @@ for(const line of rows){
   assert.ok(/^[A-Z0-9_]{1,60}$/.test(label)&&['positive','hard_negative'].includes(kind))
   const a=utf[start],b=utf[end]
   assert.ok(a>=0&&b>a)
-  if(!labels.has(label))labels.set(label,{n:0,full:0,overlap:0})
+  if(!labels.has(label))labels.set(label,{n:0,full:0,overlap:0,exact:0})
   const l=labels.get(label)
   l.n++
   const overlap=result.entities.some(m=>m.start<b&&m.end>a)
@@ -33,7 +33,7 @@ for(const line of rows){
    totals.positive++
    if(full)totals.covered++
    else missed=true
-   if(result.entities.some(m=>m.start===a&&m.end===b))totals.exact++
+   if(result.entities.some(m=>m.start===a&&m.end===b)){totals.exact++;l.exact++}
   }else{
    totals.hardNeg++
    if(overlap)totals.flagged++
