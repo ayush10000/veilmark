@@ -30,3 +30,11 @@ test('indirect names and contextual identifiers are masked',()=>{
  }
  assert.throws(()=>redact('x',{strict:'true'}))
 })
+
+test('sentence-initial calls mask both person and reference while retaining surrounding text',()=>{
+ for(const intro of ['Please call','please call','Please Call','Assigned to','Signed By']){
+  assert.equal(scan(intro+' Aarav Mehta about Employee ID: EMP-2403.').text,
+   intro+' [NAME_1] about Employee ID: [EMPLOYEEID_1].')
+ }
+ assert.equal(scan('Please call our help desk.').decision,'unchanged')
+})

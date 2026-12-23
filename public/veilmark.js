@@ -49,7 +49,7 @@ const extra = [
 // through the same normalizer as every other detector.
 const enhanced=[
  ['Name',/(?:আমার নাম|আমার নাম হলো|பெயர்|என் பெயர்|నా పేరు|ನನ್ನ ಹೆಸರು|എന്റെ പേര്|મારું નામ|मेरा नाम|माझे नाव|ਮੇਰਾ ਨਾਮ)[ :=-]{1,8}((?!है )[\p{L}\p{M}]{2,40}(?: +(?!(?:है|और|का|से|को|की|में|எனது|আমার)(?: |$))[\p{L}\p{M}]{2,40}){0,2})/gu],
- ['Name',/\b(?:signed by|patient is|speak (?:to|with)|please call|refund for|met with|assigned to|belongs to|send to|pay to|ask|Dr\.?|Mr\.?|Ms\.?|Mrs\.?)[ ,:=-]{1,6}(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){1,3})/gu],
+ ['Name',/\b(?:[Ss]igned [Bb]y|[Pp]atient [Ii]s|[Ss]peak (?:[Tt]o|[Ww]ith)|[Pp]lease [Cc]all|[Rr]efund [Ff]or|[Mm]et [Ww]ith|[Aa]ssigned [Tt]o|[Bb]elongs [Tt]o|[Ss]end [Tt]o|[Pp]ay [Tt]o|[Aa]sk|Dr\.?|Mr\.?|Ms\.?|Mrs\.?)[ ,:=-]{1,6}(\p{Lu}[\p{L}\p{M}'-]{1,40}(?: +\p{Lu}[\p{L}\p{M}'-]{1,40}){1,3})/gu],
  ['EmployeeID',/\b(?:employee|staff|student|client|customer|member|policy|patient|user)[ _-]?(?:id|number|no\.?|code)["']?[ :=#-]{1,10}["']?([a-z0-9][\w/-]{2,63})/gi],
  ['Transaction',/\b(?:utr|rrn|transaction[ _-]?(?:id|ref(?:erence)?)|payment[ _-]?id|iban|swift(?: +code)?|cheque +number)["']?[ :=#-]{1,10}["']?([a-z0-9][a-z0-9_/-]{5,39})/gi],
  ['BirthDate',/(?:\b(?:d\.?o\.?b\.?|date of birth|birth ?date|born (?:on|in))|जन्म तिथि|जन्मदिन|জন্ম তারিখ|பிறந்த தேதி)["']?[ :=-]{1,8}(?:is +)?["']?((?:\d{1,4}[ ./-]){2}\d{1,4}|\d{1,2} +[a-z]{3,9},? +\d{4}|[a-z]{3,9} +\d{1,2},? +\d{4}|\d{4})\b/gi],
