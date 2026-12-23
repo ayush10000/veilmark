@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 386" width="960" height="386" role="img" aria-labelledby="title desc">
+  <title id="title">Veilmark refund proposal and approval</title>
+  <desc id="desc">The app sends a signed request. Veilmark masks identifiers. A mock model proposes a tool using a reference. The gateway resolves it for private review. A separate signed approval and permission check are required before the mock handler runs.</desc>
+  <rect width="960" height="386" rx="20" fill="#101c2b"/>
+  <g font-family="Arial, Helvetica, sans-serif">
+    <text x="30" y="36" fill="#8be6d0" font-size="15" font-weight="bold" letter-spacing="2">REFUND DEMO</text>
+    <text x="930" y="36" text-anchor="end" fill="#c2d1e2" font-size="16">Synthetic data  /  No funds move</text>
+    <g fill="none" stroke="#91a8c7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M298 115h45m-8-8 8 8-8 8 M616 115h45m-8-8 8 8-8 8 M798 174v37m-8-8 8 8 8-8"/>
+      <path d="M662 270h-45m8-8-8 8 8 8 M344 270h-45m8-8-8 8 8 8"/>
+    </g>
+    <g transform="translate(30 60)">
+      <rect width="264" height="110" rx="12" fill="#1c2e44" stroke="#c6d9ef" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#c6d9ef">01  Signed request</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">App supplies the amount</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#c6d9ef">demo@bank  /  INR 250</text>
+    </g>
+    <g transform="translate(348 60)">
+      <rect width="264" height="110" rx="12" fill="#12363e" stroke="#8be6d0" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#8be6d0">02  Veilmark</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">Check policy and mask</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#8be6d0">Refund to [UPI_1]</text>
+    </g>
+    <g transform="translate(666 60)">
+      <rect width="264" height="110" rx="12" fill="#2e2949" stroke="#cbb9ff" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#cbb9ff">03  Mock model</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">Propose a tool call</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#cbb9ff">prepare_refund([UPI_1])</text>
+    </g>
+    <g transform="translate(666 215)">
+      <rect width="264" height="110" rx="12" fill="#12363e" stroke="#8be6d0" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#8be6d0">04  Private review</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">Resolve the reference</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#8be6d0">demo@bank  /  INR 250</text>
+    </g>
+    <g transform="translate(348 215)">
+      <rect width="264" height="110" rx="12" fill="#1c2e44" stroke="#c6d9ef" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#c6d9ef">05  Approval service</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">Sign the user’s decision</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#c6d9ef">Approve or reject</text>
+    </g>
+    <g transform="translate(30 215)">
+      <rect width="264" height="110" rx="12" fill="#1c2e44" stroke="#c6d9ef" stroke-opacity=".55"/>
+      <text x="16" y="31" font-size="19" font-weight="bold" fill="#c6d9ef">06  Mock handler</text>
+      <text x="16" y="60" font-size="17" fill="#f2f7fc">Run only after recheck</text>
+      <text x="16" y="88" font-size="15" font-family="monospace" fill="#c6d9ef">Return a status</text>
+    </g>
+    <text x="480" y="362" text-anchor="middle" font-size="17" fill="#f6d298">Rejection, expiry or a failed permission check stops execution.</text>
+  </g>
+</svg>

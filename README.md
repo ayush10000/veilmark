@@ -2,7 +2,7 @@
 
 **Veilmark is an open-source privacy and authorization gateway for AI applications.** It inspects text sent to models, checks replies and lets a backend put selected tool calls behind signed permissions and explicit approval.
 
-[Action guide](docs/ACTIONS.md) · [Gateway setup](docs/PROXY.md) · [SDK](docs/API.md) · [OpenAPI](docs/openapi.yaml) · [Evaluation](docs/EVALUATION.md) · [Security](SECURITY.md)
+[Two-minute demo](docs/DEMO.md) | [Architecture](docs/ARCHITECTURE.md) | [Action guide](docs/ACTIONS.md) | [Gateway setup](docs/PROXY.md) | [SDK](docs/API.md) | [OpenAPI](docs/openapi.yaml) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md)
 
 A support team might use it to classify refund tickets. The model needs to know that a refund is late. It usually has no use for the customer's phone number or UPI ID.
 
@@ -41,7 +41,11 @@ npm run demo:actions -- --interactive
 
 A synthetic provider sees `[UPI_1]` and `[EMAIL_1]`. It proposes a refund using the UPI reference. Only the private review shows the actual recipient and the amount supplied by the backend. Type `approve` to invoke the mock handler once. Any other answer rejects the proposal. No funds move. The [demo source](examples/actions.mjs) includes the policy, mock planner, review step and duplicate approval check.
 
-To connect your own system, register trusted handlers and an authorization callback in Node. The [action guide](docs/ACTIONS.md) covers role and purpose checks, MCP, the Python client and operator controls. Standard chat cannot execute tools. This branch is a pilot with in-memory approvals and limited detector coverage.
+To connect your own system, register trusted handlers and an authorization callback in Node. The [action guide](docs/ACTIONS.md) covers role and purpose checks, MCP, the Python client and operator controls. Standard chat cannot execute tools. Pending approvals live in process memory.
+
+[![Signed refund request, masked model proposal, private review and one approved mock execution](docs/diagrams/refund-flow.svg)](docs/ARCHITECTURE.md)
+
+**Review the recipient carefully.** The demo planner selects the first UPI reference even when a customer corrects it later in the message. The application must verify the intended destination. See [how the gateway handles a refund](docs/ARCHITECTURE.md) for the data flow and limits.
 
 ## Choose an integration
 
@@ -97,8 +101,10 @@ The demo simulates authentication and payment records. To use `/v1/assistant`, y
 
 ## What the tests show
 
+In a [64-example development panel](ml/evaluate.mjs), the hybrid detector covered 36 of 42 labelled spans and changed 2 of 30 clean examples. It missed names in some sentences and masked ordinary phrases in others. This panel focuses on contextual clues. Its results are separate from the larger benchmark below.
+
 On a [2,000-document synthetic benchmark](docs/EVALUATION.md), strict rules plus local classifiers fully covered 12,038 of 12,065 labelled sensitive spans. **21 documents passed through with at least one incomplete mask.** The detector also flagged 369 of 1,403 lookalike negatives. This dataset guided development. Test representative examples from your own workload before handling sensitive traffic.
 
 Run `npm test` for the core suite, `npm run test:python` for the Python client and `npm run load:gateway` for a local mock-provider load test. See [security limitations](SECURITY.md) and the [India DPDP guide](docs/DPDP.md) for responsibilities that remain with the operator. Masking alone does not establish compliance.
 
-[Contributing](CONTRIBUTING.md) · [Apache 2.0 license](LICENSE)
+[Contributing](CONTRIBUTING.md) | [Apache 2.0 license](LICENSE)
