@@ -42,7 +42,8 @@
     "proxy/quota.mjs"
   ],
   "scripts": {
-    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs tests/context.test.mjs && node ml/evaluate.mjs",
+    "demo": "node examples/quickstart.mjs",
+    "test": "node examples/quickstart.mjs && node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs tests/context.test.mjs && node ml/evaluate.mjs",
     "evaluate:context": "node ml/evaluate.mjs --time",
     "train:context": "node ml/train.mjs",
     "check:context": "node ml/train.mjs --check",

@@ -17,7 +17,25 @@ The 0.6 gateway enables strict rules and [local context models](CONTEXT.md) for 
 
 ## Offline trial
 
-From the repository root, on PowerShell 7, generate a temporary key and run the mock. Keep this terminal open.
+From the repository root run `npm run demo` for an automatic offline check. For a server that stays running, use one of the two options below. Both use temporary keys and synthetic text. No external model is contacted.
+
+### Bash
+
+Run each command in the same terminal. The background server inherits the client key. Wait for the listening message before continuing.
+
+```bash
+export VEILMARK_DEMO_KEY="$(node -p "require('node:crypto').randomBytes(32).toString('hex')")"
+node proxy/start.mjs --demo &
+demo_pid=$!
+read -r -p "Press Enter after the gateway reports it is listening."
+node examples/proxy-client.mjs
+kill "$demo_pid"
+unset VEILMARK_DEMO_KEY
+```
+
+### PowerShell 7
+
+Generate a temporary key and run the mock. Keep this terminal open.
 
 ```powershell
 $env:VEILMARK_DEMO_KEY = node -p "require('node:crypto').randomBytes(32).toString('hex')"
@@ -32,7 +50,7 @@ $env:VEILMARK_DEMO_KEY = Read-Host "Temporary demo key" -MaskInput
 node examples/proxy-client.mjs
 ```
 
-Use PowerShell 7 for -MaskInput. In Bash set the same variable with `export VEILMARK_DEMO_KEY` and `read -rs VEILMARK_DEMO_KEY` in both terminals, using a unique random value of at least 32 printable ASCII characters. Expected output is `Local mock received: Email [EMAIL_1] about my refund.` No network call leaves the process for the mock provider. Stop with Ctrl+C.
+Expected output is `Local mock received: Email [EMAIL_1] about my refund.` The mock provider runs in the gateway process. Stop the PowerShell server with Ctrl+C.
 
 ## Connect an approved provider
 
@@ -41,6 +59,22 @@ Use PowerShell 7 for -MaskInput. In Bash set the same variable with `export VEIL
 3. Inject VEILMARK_PROVIDER_KEY and VEILMARK_SUPPORT_KEY through your deployment secret manager. Use distinct high-entropy values, 32–512 printable non-space ASCII characters. Configuration contains variable names, not their values. Custom terms can themselves be sensitive.
 4. Run `npm run proxy`. The service listens only on 127.0.0.1, port 8787 unless PORT is set. Place the caller or a TLS reverse proxy in the same network namespace. Keep this service private. The Vercel playground is a separate static website. It does not run the server.
 5. Send synthetic traffic first. GET /healthz indicates process liveness only. Rotate keys by updating the environment and restarting the service.
+
+### Start the configured server
+
+After injecting `VEILMARK_PROVIDER_KEY` and `VEILMARK_SUPPORT_KEY` into your server environment, choose your shell. Adjust the configuration path to the protected copy you created above. The commands assume a local checkout.
+
+```bash
+export VEILMARK_CONFIG="$HOME/veilmark/config.json"
+npm run proxy
+```
+
+```powershell
+$env:VEILMARK_CONFIG = Join-Path $HOME 'veilmark/config.json'
+npm run proxy
+```
+
+Check `http://127.0.0.1:8787/healthz` for `{"status":"up"}`. This tests the process only. If startup fails, verify the JSON path, distinct keys, URL and model settings without printing secret values.
 
 ### Server-side request
 

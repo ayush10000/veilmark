@@ -1,5 +1,7 @@
 # Integration and deployment
 
+For a chatbot, [use the gateway](PROXY.md) to inspect all supplied messages and the returned text. Run `npm run demo` in the source checkout to see an offline round trip. Use the SDK instructions below when your own application controls inspection. The browser playground has no connection to the gateway.
+
 ## Choose the processing boundary
 
 Place the SDK in the code path that constructs the outgoing payload. For a support ticket, send only the fields needed for the task. A masked body does not protect a name in the subject, message history, attachment, URL or tracing metadata.

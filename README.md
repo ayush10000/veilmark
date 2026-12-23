@@ -1,40 +1,37 @@
 # Veilmark
 
-**Mask personal details in text before it leaves your app.** Veilmark is a JavaScript SDK for Node.js and modern browsers, with TypeScript declarations and zero runtime dependencies.
+**Inspect text before sending it to an LLM and check the reply before returning it to your user.** Veilmark 0.6.0 is an Apache-2.0 JavaScript SDK and a self-hosted Node.js gateway. Its local detection runs on CPU without a separate model server.
 
-[Quick start](#quick-start) · [API reference](docs/API.md) · [Integration guide](docs/INTEGRATION.md) · [Benchmarks](LOAD-TEST.md) · [Contributing](CONTRIBUTING.md)
+[Quick start](#quick-start) | [Gateway](docs/PROXY.md) | [SDK](docs/API.md) | [Local ML](docs/CONTEXT.md) | [Evaluation](docs/EVALUATION.md) | [Security](SECURITY.md)
 
-## Run the LLM proxy
+## Quick start
 
-Veilmark 0.6.0 includes a Node.js gateway for text Chat Completions. It accepts strings and text parts, supports JSON and buffered server-sent events (SSE), and can coordinate per-client quotas using Redis. Your backend calls Veilmark, which inspects every message, forwards a rebuilt request to a configured HTTPS provider and scans its reply. Unsupported payloads fail closed. The browser playground still runs locally and never connects to the gateway.
+With Git and Node.js 20 or newer, run the following in a terminal. The demo requires no package installation, API keys or GPU.
 
-**Start with the [offline proxy walkthrough](docs/PROXY.md)**. It covers client keys, policy, limits, provider setup, deployment boundaries and error handling. See [container deployment](docs/PROXY.md#package-as-a-private-sidecar) for replicated backends. Read the [evaluation results](docs/EVALUATION.md) before trying a pilot.
-
-**Use synthetic traffic while evaluating this branch.** The hybrid detector still missed parts of names or addresses in 21 unblocked synthetic documents. Replies are released only after inspection, so streaming clients wait for the complete answer. Images, audio, documents and tools are rejected.
-
-## Local machine learning
-
-The gateway runs two small [CPU classifiers](docs/CONTEXT.md) alongside strict rules by default. They inspect requests, replies and local inspection calls for names, places, organizations and personal health references. The trained weights ship with Veilmark. No GPU, model server or additional keys are needed. Set `"ml": false` on a client to retain the rule-only behavior. Check false positives before upgrading existing clients.
-
-For a Node application that uses the installed package directly, choose the context entry point. The browser playground and original SDK entry point remain rules-only.
-
-```js
-import {redactHybrid} from 'veilmark/context'
-
-const result = redactHybrid('Yesterday, Rahul Sharma visited Apollo Hospital in Dehradun.', {strict: true})
-if (result.text === null) throw Error('Withheld')
-// Yesterday, [NAME_1] visited [ORGANIZATION_1] in [LOCATION_1].
+```sh
+git clone https://github.com/ayush10000/veilmark.git
+cd veilmark
+npm run demo
 ```
 
-From a source checkout run `npm run check:context` to reproduce the bundled weights and `npm run evaluate:context` for a local comparison.
+[The demo](examples/quickstart.mjs) starts a temporary gateway, sends two synthetic requests to it and exits. The local mock only receives the first request. Look for these three lines.
 
-## Validate sensitive workflows
+```text
+Mock provider received: I spoke with [NAME_1] yesterday.
+App received: Email [EMAIL_1] for help.
+OTP withheld before dispatch (HTTP 403).
+```
 
-[Read the validation guide](docs/VALIDATION.md) for the strict rules, application grants, credential rotation, audit verification, private holdouts and file preflight. The text studio and gateway now start in strict mode. The SDK opts in with `redact(text, {strict: true})`. Strict mode can withhold additional content and flag more lookalikes. Test both policies against your workload.
+| What you want to do | Where to start |
+| --- | --- |
+| Try the browser playground | Open [public/index.html](public/index.html) from your downloaded checkout. Try a sample or import a synthetic text file. The browser uses strict rules only |
+| Protect a chatbot | [Start the gateway](docs/PROXY.md#offline-trial) and point your backend at `http://127.0.0.1:8787/v1` |
+| Use Veilmark inside an app | [Install the SDK](#install-in-your-own-project) or run `node examples/before-send.mjs` |
+| Screen RAG, memory or tool text | [Enable local inspection](docs/VALIDATION.md#scoped-local-inspection) via `POST /v1/inspect` |
+| Review a document, image or recording | [Set up offline file preflight](docs/VALIDATION.md#local-files-and-models) |
+| Host the frontend | [Deploy the static playground](docs/INTEGRATION.md#host-the-playground) from `public/`. Run the gateway separately |
 
-- Use `POST /v1/inspect` with a scoped server key to screen retrieval, memory, tool arguments or extracted documents without contacting an LLM provider.
-- Use `python intake/preflight.py file.csv` from the checkout for a local review. The optional OCR, transcription and entity models require separate setup. Native file uploads remain disabled at the chat endpoint.
-- Use `npm run evaluate -- /private/holdout.jsonl` on separately labelled examples. Keep real data out of Git.
+**Pilot status.** Use synthetic data first. In the [2,000-document benchmark](docs/EVALUATION.md), 21 unblocked documents still contained incompletely masked details. Review your own workload before enabling sensitive traffic.
 
 ## Why Veilmark exists
 
@@ -50,22 +47,18 @@ Veilmark gives developers a local check before the message reaches a model, log,
 
 Veilmark does not automatically intercept traffic. It can miss personal data or flag ordinary text. It cannot establish consent, verify identity, erase records across services or certify compliance with India's DPDP Act.
 
-## Quick start
+## Run the LLM proxy
 
-### Try it in a browser
+The gateway defaults to strict rules and local machine learning for both requests and replies. It accepts text Chat Completions. Streaming clients receive buffered SSE after the full reply passes inspection. Native files, images, audio and tool calls are rejected.
 
-Download the repository ZIP, extract it and open **public/index.html**. Choose a sample or import a synthetic UTF-8 text file. Select a missed phrase and open **Redaction rules** to mask it. Switch to the OTP example to see export blocked. The playground processes text in this tab. Review the output before sharing.
+1. Start with the [offline trial](docs/PROXY.md#offline-trial) to run a persistent local server.
+2. For an approved provider, follow [provider setup](docs/PROXY.md#connect-an-approved-provider). Configure one HTTPS endpoint and model, then supply separate provider and client keys.
+3. Send requests from your backend using the [JavaScript example](docs/PROXY.md#server-side-request). Use the gateway client key. Keep both keys out of the browser.
+4. [Verify the provider](docs/PROXY.md#verify-your-approved-provider) using synthetic data. Never retry blocked or failed requests directly against the provider.
 
-### Run the SDK from source
+For multi-instance deployments see [private containers](docs/PROXY.md#package-as-a-private-sidecar), [shared Redis quotas](docs/PROXY.md#shared-quotas-for-multiple-replicas) and [authorization and auditing](docs/VALIDATION.md).
 
-Use Node.js 20 or later. No dependency installation is needed to run these examples.
-
-```sh
-git clone --branch feature/llm-proxy https://github.com/ayush10000/veilmark.git
-cd veilmark
-node examples/before-send.mjs
-npm test
-```
+## Use the SDK
 
 ### Install in your own project
 
@@ -94,6 +87,20 @@ console.log(result.text) // Synthetic example only
 
 For CommonJS use `const { redact } = require('veilmark')`. For TypeScript see the [typed example](consumer.mts). For a classic browser script load [veilmark.js](public/veilmark.js) and call `Veilmark.redact(text)`.
 
+### Add local context detection in Node.js
+
+The main `redact` entry point runs rules. For the same local classifiers used by the gateway, import the Node ESM entry point from the installed package.
+
+```js
+import {redactHybrid} from 'veilmark/context'
+
+const result = redactHybrid('Yesterday, Rahul Sharma visited Apollo Hospital in Dehradun.', {strict: true})
+if (result.text === null) throw Error('Withheld')
+// Yesterday, [NAME_1] visited [ORGANIZATION_1] in [LOCATION_1].
+```
+
+The gateway applies `strict: true` and `ml: true` by default. The SDK requires explicit opt-in. See the [model guide](docs/CONTEXT.md) for training, evaluation and limitations.
+
 ## Choose what to block
 
 ```js
@@ -106,7 +113,7 @@ const result = redact('Project Mango received PAN ABCDE1234F', {
 // result.text === null
 ```
 
-Matched secrets always block. Other categories are masked unless you add them to `block`. Repeated exact matches share a placeholder within a call. No lookup table persists between calls. See [all detectors, limits and decisions](docs/API.md).
+The basic SDK blocks detected secrets and categories listed in `block`. Strict mode adds mandatory blocks for high-risk contexts. Repeated exact matches share a placeholder within a call. No lookup table persists between calls. See [all detectors, limits and decisions](docs/API.md).
 
 ## Put it in your workflow
 
@@ -119,7 +126,7 @@ Matched secrets always block. Other categories are masked unless you add them to
 
 ## How fast is it?
 
-For the original 0.2.0 SDK, one local two-worker run completed all 6,000 mixed jobs at an offered 200/s. At 500/s with mixed inputs the harness dropped 43 of 15,000 jobs. These measurements include queueing and use synthetic inputs. They are not service capacity guarantees. See [the full report](LOAD-TEST.md) and [raw results](results/).
+In a [local 0.6 test](docs/EVALUATION.md), the gateway handled 1,200 synthetic requests at 40 requests/s. P95 was 19.2 ms after dispatch using a mock provider. Real latency depends on hardware, prompt length, queueing and provider response time. The [older SDK tests](LOAD-TEST.md) measure a different workload.
 
 | Command | Check |
 | --- | --- |
