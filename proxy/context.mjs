@@ -17,7 +17,7 @@ const weights=new Map(model.rows.map(([k,w])=>[k,w.map(x=>x/model.scale)]))
 
 const health={terms:new Set(model.health.terms),weights:new Map(model.health.rows.map(([k,v])=>[k,v/model.scale]))}
 
-export function detect(text){
+function detect(text){
  const matches=[]
  for(const {start,end,features,medical} of candidates(text,health)){
   if(medical){

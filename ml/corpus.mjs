@@ -9,6 +9,15 @@ const endings='Hospital Clinic Foundation Bank University School College Labs Sy
 const plain='Customer Support|Support Team|Payment History|July|Monday|Customer Care|Help Center|Billing Department|New Year|Order Status|Project Update|Finance Team|Account Settings|Technical Support|Internet Banking|Tax Department|Digital Payments|Privacy Policy|Credit Card|Bank Transfer|Annual Report|Order Details|Service Desk|November|Wednesday|January|March|Friday|English|Hindi|Terms and Conditions|Technical Team|Marketing Team|Customer Service|Operations Team|Project Mango|Invoice Details|Good Morning|Thank You|Human Resources|South Zone|Tutorial|Chat History|Email|Payments|Help|Support|April|Home|Control Panel|Reset Password|Account Balance|Team Lead|Sales|General Manager|Engineering|December|Sunday'.split('|')
 
 const templates=[
+ 'There is a meeting at {O} tomorrow.', 'A statement from {O} was sent to me.',
+ 'Visit {O} on Tuesday.', 'Their office at {O} sent a package.',
+ 'I went to {O} last month.', 'Can you check with {O} about this?',
+ 'Please join {O} next week.', 'They selected {O} recently.',
+ '{O} contacted our team.', 'Visit {L} this month.',
+ 'They shifted to {L} after graduation.', 'We went back to {L} last June.',
+ '{N} signed the invoice.', '{N} booked an appointment.',
+ 'The request is for {N}.', 'Tell {N} I called.',
+ 'Have you seen {N} anywhere?', 'The new address in {L} is correct.',
  '{N} submitted a request.', 'Yesterday {N} visited {O} in {L}.',
  '{N} joined {O} in {L}.','The parcel for {N} was late.',
  'I spoke with {N} yesterday.', 'I just spoke to {N} today.',
@@ -85,6 +94,17 @@ export function* corpus(random){
     if(m[1]!=='X')labels.push({start:a,end:text.length,type:{N:'Name',L:'Location',O:'Organization'}[m[1]]})
    }
    yield {text:text+template.slice(position),labels}
+  }
+ }
+ for(const lead of ['Can you show','Could you update','Give me','Send me','Tell me about','Let me see',
+  'Allow access to','Is there a problem with','Are there any updates to','Did you check',
+  'Does the app support','Show me','Have you checked','May I see','When can I view',
+  'What happened to','Where can I find','Who approved','How can I access','Why did you remove',
+  'Which page shows','My question is about','Your team updated','We need','This affects',
+  'That explains','The portal displays','Please correct','Should I save','Would you share',
+  'Get me','Do I need','Use','It depends on']){
+  for(const tail of ['my payment history','the signed invoice','the receipt','the status','my billing information']){
+   yield {text:lead+' '+tail+'.',labels:[]}
   }
  }
  for(const text of ['Hello','Thanks','Hi','Say hello to [EMAIL_1].','Email [EMAIL_1]. Call [PHONE_1].',

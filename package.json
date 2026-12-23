@@ -10,6 +10,10 @@
       "types": "./index.d.ts",
       "import": "./index.mjs",
       "require": "./public/veilmark.js"
+    },
+    "./context": {
+      "types": "./proxy/context.d.mts",
+      "import": "./proxy/context.mjs"
     }
   },
   "files": [
@@ -25,6 +29,7 @@
     "proxy/controls.mjs",
     "proxy/config.mjs",
     "proxy/context.mjs",
+    "proxy/context.d.mts",
     "proxy/context-model.json",
     "proxy/context-model.sha256",
     "proxy/features.mjs",
@@ -37,7 +42,8 @@
     "proxy/quota.mjs"
   ],
   "scripts": {
-    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs",
+    "test": "node test.mjs && node regression.mjs && node examples/before-send.mjs && node tests/quality.mjs && node --test tests/proxy.test.mjs && node tests/review.mjs && node --test tests/stream.test.mjs tests/identifiers.test.mjs tests/strict.test.mjs tests/holdout.test.mjs tests/context.test.mjs && node ml/evaluate.mjs",
+    "evaluate:context": "node ml/evaluate.mjs --time",
     "train:context": "node ml/train.mjs",
     "check:context": "node ml/train.mjs --check",
     "prepack": "npm test",

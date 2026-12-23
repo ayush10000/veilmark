@@ -57,3 +57,11 @@ if(process.argv.includes('--pinned')){
  assert.ok(totals.flagged<=295 && totals.blocked<=286 && totals.partialDocs<=52)
  assert.ok(totals.predicted<=13500)
 }
+
+if(process.argv.includes('--check-ml')){
+ assert.equal(totals.docs,2000)
+ assert.equal(totals.positive,12065)
+ // Compare with the strict rule-only baseline. Limit extra spans and blocks as well.
+ assert.ok(totals.covered>11976&&totals.partialDocs<52&&totals.exact>=11477)
+ assert.ok(totals.flagged<=369&&totals.blocked<=286&&totals.predicted<=15000)
+}

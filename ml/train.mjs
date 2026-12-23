@@ -16,8 +16,11 @@ for(const {text,labels} of corpus(random)){
  // rely on context when a new spelling was never in the training data.
  const anonymize=random()<0.9
  for(const {start,end,features:all} of candidates(text)){
-  const overlaps=labels.some(l=>start<l.end&&end>l.start&&l.type!=='Organization')
-  const features=anonymize&&overlaps?all.filter(f=>!/^(?:first|last|word|tail):/.test(f)):all
+  const overlap=labels.find(l=>start<l.end&&end>l.start)
+  // For institutions retain only evidence about the last word (e.g. Bank).
+  const keepEnding=overlap?.type==='Organization'&&end===overlap.end
+  const features=anonymize&&overlap?all.filter(f=>!(keepEnding?
+    /^(?:first|word):/:/^(?:first|last|word|tail):/).test(f)):all
   const gold=labels.find(l=>l.start===start&&l.end===end)
   if(gold)found++
   examples.push([features, gold?classes.indexOf(gold.type):0])
